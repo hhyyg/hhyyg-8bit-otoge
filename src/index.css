@@ -1,0 +1,97 @@
+@import "tailwindcss";
+
+:root {
+  --gb-lightest: #9bbc0f;
+  --gb-light: #8bac0f;
+  --gb-dark: #306230;
+  --gb-darkest: #0f380f;
+}
+
+@layer base {
+  html,
+  body,
+  #root {
+    height: 100%;
+    margin: 0;
+    padding: 0;
+    background-color: #0f380f;
+    color: #0f380f;
+    font-family: 'Press Start 2P', 'DotGothic16', monospace;
+    -webkit-tap-highlight-color: transparent;
+    overscroll-behavior: none;
+    user-select: none;
+    -webkit-user-select: none;
+  }
+}
+
+.font-gb {
+  font-family: 'Press Start 2P', 'DotGothic16', monospace;
+  font-variant-numeric: tabular-nums;
+}
+
+.font-gb-jp {
+  font-family: 'DotGothic16', 'Press Start 2P', monospace;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Subtle Game Boy DMG dot-matrix LCD overlay */
+.gb-lcd-grid {
+  background-image:
+    linear-gradient(to right, rgba(15, 56, 15, 0.045) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(15, 56, 15, 0.045) 1px, transparent 1px);
+  background-size: 4px 4px;
+}
+
+/* Classic 8-bit halftone pixel checkerboard dither */
+.gb-dither-light {
+  background-image: radial-gradient(#8bac0f 1.2px, transparent 1.2px);
+  background-size: 4px 4px;
+}
+
+.gb-dither-dark {
+  background-image:
+    linear-gradient(45deg, #306230 25%, transparent 25%),
+    linear-gradient(-45deg, #306230 25%, transparent 25%),
+    linear-gradient(45deg, transparent 75%, #306230 75%),
+    linear-gradient(-45deg, transparent 75%, #306230 75%);
+  background-size: 6px 6px;
+  background-position: 0 0, 0 3px, 3px -3px, -3px 0;
+}
+
+/* Crisp pixel rendering */
+.pixelated {
+  image-rendering: pixelated;
+  shape-rendering: crispEdges;
+}
+
+@keyframes gb-pop {
+  0% {
+    transform: translate(-50%, 4px) scale(0.85);
+    opacity: 0;
+  }
+  20% {
+    transform: translate(-50%, -2px) scale(1.06);
+    opacity: 1;
+  }
+  100% {
+    transform: translate(-50%, -8px) scale(1);
+    opacity: 0;
+  }
+}
+
+.animate-gb-pop {
+  animation: gb-pop 420ms steps(6, end) forwards;
+}
+
+@keyframes gb-blink {
+  0%, 49% {
+    opacity: 1;
+  }
+  50%, 100% {
+    opacity: 0.25;
+  }
+}
+
+.animate-gb-blink {
+  animation: gb-blink 900ms steps(2, end) infinite;
+}

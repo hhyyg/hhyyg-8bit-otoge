@@ -1,0 +1,6 @@
+{
+  "name": "8-BIT RHYTHM GB",
+  "description": "ゲームボーイ風のドット絵と8ビット音楽で楽しむ、1タップのカジュアルリズムゲーム。",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
