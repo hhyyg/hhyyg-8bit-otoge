@@ -1,0 +1,284 @@
+import type { BeatMask, DrumHit, MeasureData } from '../types/game';
+
+export const ENDLESS_START_BPM = 80;
+export const ENDLESS_BPM_STEP = 1;
+export const ENDLESS_MAX_BPM = 164;
+export const ENDLESS_MAX_SOUND_LEVEL = 6;
+
+/** BPM increases gradually every 2 measures (M1-2: 80, M3-4: 81, M5-6: 82, ...). */
+export function getEndlessBpm(measureIndex: number): number {
+  const pairIndex = Math.floor(Math.max(0, measureIndex) / 2);
+  return Math.min(ENDLESS_MAX_BPM, ENDLESS_START_BPM + pairIndex * ENDLESS_BPM_STEP);
+}
+
+/** Sound arrangement layers up every 4 measures from Level 1 to Level 6. */
+export function getEndlessSoundLevel(measureIndex: number): number {
+  return Math.min(ENDLESS_MAX_SOUND_LEVEL, Math.floor(Math.max(0, measureIndex) / 4) + 1);
+}
+
+export const SOUND_LAYER_NAMES: Record<number, string> = {
+  1: 'BASE GROOVE',
+  2: 'LEAD + SNARE',
+  3: 'HARMONY',
+  4: '16TH ARP',
+  5: 'OCTAVE LEAD',
+  6: 'FULL 8-BIT!',
+};
+
+/* ============================================================================
+ * Fixed 64-step (8-measure) Endless Chiptune Loop (allocated ONCE -> O(1) RAM)
+ * Key: C minor / Eb major — uplifting retro Game Boy arcade groove!
+ * Layers unlock progressively every 4 measures:
+ *   LV.1: Minimal kick + closed hat + wave bass + sparse motif
+ *   LV.2: Full Pulse-1 lead melody + crisp snare drum
+ *   LV.3: Pulse-2 counter-harmony
+ *   LV.4: Rapid 16th-note Game Boy arpeggio sparkle
+ *   LV.5: High-octave Pulse lead doubling + energetic drum fills
+ *   LV.6: Punchy syncopated octave bass + 8-bit power-chord stabs
+ * ============================================================================ */
+
+const NOTE_MAP: Record<string, number> = {
+  C: 0,
+  'C#': 1,
+  Db: 1,
+  D: 2,
+  'D#': 3,
+  Eb: 3,
+  E: 4,
+  F: 5,
+  'F#': 6,
+  Gb: 6,
+  G: 7,
+  'G#': 8,
+  Ab: 8,
+  A: 9,
+  'A#': 10,
+  Bb: 10,
+  B: 11,
+};
+
+function parseNotes(pattern: string): (number | null)[] {
+  return pattern
+    .replace(/\|/g, ' ')
+    .trim()
+    .split(/\s+/)
+    .map((tok) => {
+      if (tok === '.' || tok === '-') return null;
+      const m = /^([A-G][#b]?)(-?\d)$/.exec(tok);
+      if (!m) return null;
+      const semi = NOTE_MAP[m[1]];
+      const oct = parseInt(m[2], 10);
+      return (oct + 1) * 12 + semi;
+    });
+}
+
+function parseDrums(pattern: string): DrumHit[] {
+  return pattern
+    .replace(/\|/g, ' ')
+    .trim()
+    .split(/\s+/)
+    .map((tok) => {
+      if (tok === 'K' || tok === 'S' || tok === 'H' || tok === 'O') return tok;
+      return null;
+    });
+}
+
+export interface EndlessMusicLoop {
+  length: number;
+  motif: (number | null)[];
+  lead: (number | null)[];
+  harmony: (number | null)[];
+  arp: (number | null)[];
+  bassBase: (number | null)[];
+  bassExtra: (number | null)[];
+  chordStab: (number | null)[];
+  drumsBase: DrumHit[];
+  drumsFull: DrumHit[];
+  drumsHyper: DrumHit[];
+}
+
+export const ENDLESS_MUSIC_LOOP: EndlessMusicLoop = {
+  length: 64,
+  // LV.1 sparse catchy motif
+  motif: parseNotes(`
+    C5 . . . G4 . . . | Eb5 . . . D5 . . . |
+    C5 . . . Bb4 . . . | G4 . . . . . . . |
+    Ab4 . . . C5 . . . | Bb4 . . . D5 . . . |
+    C5 . . . G4 . . . | C5 . . . . . . .
+  `),
+  // LV.2 full catchy 8-bit arcade melody
+  lead: parseNotes(`
+    C5 . Eb5 G5 C6 . Bb5 G5 | Eb5 . F5 G5 F5 . D5 . |
+    C5 . Eb5 G5 Bb5 . G5 F5 | G5 . . F5 Eb5 . D5 . |
+    Ab5 . G5 F5 Eb5 . C5 Eb5 | F5 . G5 Ab5 G5 . F5 D5 |
+    Eb5 . G5 C6 Bb5 . G5 F5 | G5 . C6 . . . . .
+  `),
+  // LV.3 counter-harmony
+  harmony: parseNotes(`
+    Eb4 . G4 Bb4 Eb5 . D5 Bb4 | G4 . Ab4 Bb4 Ab4 . F4 . |
+    Eb4 . G4 Bb4 D5 . Bb4 Ab4 | B4 . . Ab4 G4 . F4 . |
+    C5 . Bb4 Ab4 G4 . Eb4 G4 | Ab4 . Bb4 C5 B4 . Ab4 F4 |
+    G4 . Bb4 Eb5 D5 . Bb4 Ab4 | B4 . Eb5 . . . . .
+  `),
+  // LV.4 shimmering 16th-note Game Boy arpeggio
+  arp: parseNotes(`
+    C5 Eb5 G5 C6 C5 Eb5 G5 C6 | Ab4 C5 Eb5 Ab5 Bb4 D5 F5 Bb5 |
+    C5 Eb5 G5 C6 Bb4 D5 F5 Bb5 | G4 B4 D5 G5 G4 B4 D5 G5 |
+    Ab4 C5 Eb5 Ab5 Ab4 C5 Eb5 Ab5 | Bb4 D5 F5 Bb5 G4 B4 D5 G5 |
+    C5 Eb5 G5 C6 F4 Ab4 C5 F5 | G4 B4 D5 G5 C5 Eb5 G5 .
+  `),
+  // LV.1 warm wave bass
+  bassBase: parseNotes(`
+    C2 . . . G2 . . . | Ab1 . . . Bb1 . . . |
+    C2 . . . Bb1 . . . | G1 . . . G2 . . . |
+    Ab1 . . . Eb2 . . . | Bb1 . . . G1 . . . |
+    C2 . . . F2 . . . | G2 . . . C2 . . .
+  `),
+  // LV.6 driving octave bass syncopations
+  bassExtra: parseNotes(`
+    . . C3 . . . C3 G2 | . . Ab2 . . . Bb2 F2 |
+    . . C3 . . . Bb2 F2 | . . G2 D2 . . B2 G2 |
+    . . Ab2 Eb2 . . Ab2 . | . . Bb2 F2 . . G2 D2 |
+    . . C3 G2 . . F3 C3 | . . G3 D3 . G2 C3 .
+  `),
+  // LV.6 punchy high chip-chord accents
+  chordStab: parseNotes(`
+    G6 . . . . . Eb6 . | Ab6 . . . Bb6 . . . |
+    G6 . . . F6 . . . | G6 . . . D6 . . . |
+    Ab6 . . . Eb6 . . . | F6 . . . G6 . . . |
+    G6 . . . Ab6 . . . | G6 . C7 . . . . .
+  `),
+  // LV.1 minimal kick + hat
+  drumsBase: parseDrums(`
+    K . H . . . H . | K . H . . . H . |
+    K . H . . . H . | K . H . . . H . |
+    K . H . . . H . | K . H . . . H . |
+    K . H . . . H . | K . H . K . . .
+  `),
+  // LV.2 full snare + 16th hat groove
+  drumsFull: parseDrums(`
+    K . H . S . H H | K . H K S . H . |
+    K . H . S . H H | K . H K S . O . |
+    K . H . S . H H | K . H K S . H . |
+    K . H K S . H H | K . S . K . O .
+  `),
+  // LV.5+ high-energy double kicks + crisp fills
+  drumsHyper: parseDrums(`
+    K H H K S H H H | K H K H S . O H |
+    K H H K S H H K | K H S H S H O . |
+    K H H K S H H H | K H K H S H S H |
+    K H K H S H H K | K S K S K . O .
+  `),
+};
+
+/* ============================================================================
+ * Procedural 16th-Note Rhythm Generator (Progressive Difficulty, O(1) Memory)
+ * ============================================================================ */
+
+const TIER1_POOL: BeatMask[] = ['1000', '1010', '1000', '1010', '1011', '1110', '0010'];
+const TIER2_POOL: BeatMask[] = [
+  '1000',
+  '1010',
+  '1011',
+  '1110',
+  '1001',
+  '1100',
+  '0010',
+  '0011',
+];
+const TIER3_POOL: BeatMask[] = [
+  '1000',
+  '1010',
+  '1011',
+  '1110',
+  '1111',
+  '1001',
+  '1100',
+  '1101',
+  '0010',
+  '0011',
+  '0110',
+  '0111',
+];
+const TIER4_POOL: BeatMask[] = [
+  '1010',
+  '1011',
+  '1110',
+  '1111',
+  '1001',
+  '1100',
+  '1101',
+  '0010',
+  '0011',
+  '0111',
+  '0110',
+  '0100',
+  '0101',
+  '0001',
+];
+
+const BREATHER_ENDS: BeatMask[] = ['1000', '1010', '0000', '0010'];
+
+function pickRandom<T>(arr: readonly T[]): T {
+  return arr[Math.floor(Math.random() * arr.length)];
+}
+
+/**
+ * Generates one 2/4 measure (2 quarter-note beats at 16th-note or triplet resolution)
+ * tailored to the current endless measure depth, occasionally introducing triplets.
+ */
+export function generateEndlessMeasure(measureIndex: number): MeasureData {
+  // Very first 2 measures stay welcoming so the player locks into the groove
+  if (measureIndex === 0) {
+    return { beats: ['1000', '1010'] };
+  }
+  if (measureIndex === 1) {
+    return { beats: ['1000', '1000'] };
+  }
+
+  let pool: BeatMask[];
+  if (measureIndex < 6) {
+    pool = TIER1_POOL;
+  } else if (measureIndex < 14) {
+    pool = TIER2_POOL;
+  } else if (measureIndex < 24) {
+    pool = TIER3_POOL;
+  } else {
+    pool = TIER4_POOL;
+  }
+
+  const pickTriplet = (): BeatMask => {
+    // Mostly classic 3-note triplets; occasionally add swing-skip triplet from measure 11+
+    if (measureIndex >= 10 && Math.random() < 0.3) {
+      return 'T101';
+    }
+    return 'T111';
+  };
+
+  // Occasionally roll a triplet beat from measure 5 onward (~16% chance per measure)
+  const allowTriplet = measureIndex >= 4;
+  const tripletChance = measureIndex < 10 ? 0.14 : 0.18;
+  const hasTriplet = allowTriplet && Math.random() < tripletChance;
+  const tripletOnFirstBeat = hasTriplet && Math.random() < 0.5;
+
+  const b1: BeatMask = tripletOnFirstBeat ? pickTriplet() : pickRandom(pool);
+
+  // Every 4th measure (phrase end) includes a musical breather so players stay in flow
+  if (measureIndex % 4 === 3) {
+    const b2 = pickRandom(BREATHER_ENDS);
+    return { beats: [b1, b2] };
+  }
+
+  if (hasTriplet && !tripletOnFirstBeat) {
+    return { beats: [b1, pickTriplet()] };
+  }
+
+  // Avoid impossible double 4-sixteenth walls at very high BPM
+  const bpm = getEndlessBpm(measureIndex);
+  let b2Pool = pool;
+  if (b1 === '1111' && bpm >= 128) {
+    b2Pool = pool.filter((m) => m !== '1111' && m !== '0111');
+  }
+  const b2 = pickRandom(b2Pool);
+  return { beats: [b1, b2] };
+}

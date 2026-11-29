@@ -195,6 +195,99 @@ class GameBoyAudioEngine {
     }
   }
 
+  /**
+   * Schedule one 16th-note step of the Endless Mode progressive chiptune loop.
+   * soundLevel (1..6) progressively unlocks richer 8-bit layers every 4 measures.
+   */
+  public scheduleEndlessStep(
+    loop: {
+      length: number;
+      motif: (number | null)[];
+      lead: (number | null)[];
+      harmony: (number | null)[];
+      arp: (number | null)[];
+      bassBase: (number | null)[];
+      bassExtra: (number | null)[];
+      chordStab: (number | null)[];
+      drumsBase: DrumHit[];
+      drumsFull: DrumHit[];
+      drumsHyper: DrumHit[];
+    },
+    stepIndex: number,
+    soundLevel: number,
+    when: number,
+    stepDuration: number
+  ): void {
+    const idx = ((stepIndex % loop.length) + loop.length) % loop.length;
+
+    // Layer 1: Minimal base bass + sparse motif + minimal drums
+    const bassNote = loop.bassBase[idx];
+    if (bassNote !== null) {
+      this.playTone(this.midiToFreq(bassNote), when, stepDuration * 1.6, 0.23, 'triangle');
+    }
+
+    if (soundLevel === 1) {
+      const motifNote = loop.motif[idx];
+      if (motifNote !== null) {
+        this.playTone(this.midiToFreq(motifNote), when, stepDuration * 1.5, 0.16, 'pulse25');
+      }
+      const d = loop.drumsBase[idx];
+      if (d) this.playDrum(d, when);
+      return;
+    }
+
+    // Layer 2+: Full catchy 8-bit Pulse-1 lead + full snare/kick drums
+    const leadNote = loop.lead[idx];
+    if (leadNote !== null) {
+      this.playTone(this.midiToFreq(leadNote), when, stepDuration * 1.4, 0.17, 'pulse25');
+    }
+
+    const drumTrack = soundLevel >= 5 ? loop.drumsHyper : loop.drumsFull;
+    const drum = drumTrack[idx];
+    if (drum) {
+      this.playDrum(drum, when);
+    }
+
+    // Layer 3+: Pulse-2 counter-harmony
+    if (soundLevel >= 3) {
+      const harNote = loop.harmony[idx];
+      if (harNote !== null) {
+        this.playTone(this.midiToFreq(harNote), when, stepDuration * 1.2, 0.095, 'pulse125');
+      }
+    }
+
+    // Layer 4+: Rapid 16th-note Game Boy arpeggio sparkle
+    if (soundLevel >= 4) {
+      const arpNote = loop.arp[idx];
+      if (arpNote !== null) {
+        this.playTone(this.midiToFreq(arpNote), when, stepDuration * 0.72, 0.075, 'pulse125');
+      }
+    }
+
+    // Layer 5+: High-octave Pulse lead doubling on accented beats
+    if (soundLevel >= 5 && leadNote !== null && idx % 2 === 0) {
+      this.playTone(this.midiToFreq(leadNote + 12), when, stepDuration * 0.9, 0.065, 'square');
+    }
+
+    // Layer 6+: Syncopated octave bass + high 8-bit chord stabs
+    if (soundLevel >= 6) {
+      const extraBass = loop.bassExtra[idx];
+      if (extraBass !== null) {
+        this.playTone(this.midiToFreq(extraBass), when, stepDuration * 0.9, 0.16, 'triangle');
+      }
+      const stab = loop.chordStab[idx];
+      if (stab !== null) {
+        this.playTone(this.midiToFreq(stab), when, stepDuration * 0.85, 0.07, 'pulse25');
+      }
+    }
+  }
+
+  /** Bright quick 8-bit arpeggio chime when Endless Mode levels up its sound layer. */
+  public playLevelUpChime(when: number): void {
+    this.playTone(this.midiToFreq(79), when, 0.045, 0.13, 'pulse25');
+    this.playTone(this.midiToFreq(84), when + 0.045, 0.055, 0.14, 'pulse25');
+  }
+
   /** Crisp 8-bit Game Boy metronome click (accent on beat 1). */
   public playMetronomeClick(when: number, accent: boolean): void {
     const freq = accent ? 1320 : 880;

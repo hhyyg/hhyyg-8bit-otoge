@@ -14,7 +14,9 @@ export type BeatMask =
   | '0110'
   | '0100'
   | '0101'
-  | '0001';
+  | '0001'
+  | 'T111'
+  | 'T101';
 
 export type DrumHit = 'K' | 'S' | 'H' | 'O' | null;
 
@@ -48,8 +50,10 @@ export type NoteStatus = 'upcoming' | 'perfect' | 'good' | 'miss';
 
 export interface ChartNote {
   id: number;
-  /** Global 16th-note index (0 .. totalMeasures * 8 - 1) */
+  /** Global 16th-note slot key (0 .. totalMeasures * 8 - 1) */
   stepIndex: number;
+  /** Exact fractional step position within the measure (supports triplets at 0, 4/3, 8/3) */
+  stepInMeasureFloat?: number;
   measureIndex: number;
   /** 0 or 1 within the measure */
   beatInMeasure: 0 | 1;
@@ -75,11 +79,14 @@ export interface JudgmentPopup {
   createdAt: number;
 }
 
-export type GamePhase = 'TITLE' | 'PLAYING' | 'RESULT';
+export type GamePhase = 'TITLE' | 'PLAYING' | 'ENDLESS_PLAYING' | 'RESULT';
+
+export type PlayMode = 'STAGE' | 'ENDLESS';
 
 export type RankGrade = 'S' | 'A' | 'B' | 'C' | 'D';
 
 export interface PlayResult {
+  mode: PlayMode;
   stageId: string;
   stageCode: string;
   stageTitle: string;
@@ -94,6 +101,10 @@ export interface PlayResult {
   accuracy: number;
   rank: RankGrade;
   isNewRecord: boolean;
+  /** Endless mode specific stats */
+  measuresReached?: number;
+  maxBpmReached?: number;
+  maxSoundLevel?: number;
 }
 
 export interface StageRecord {
@@ -101,4 +112,11 @@ export interface StageRecord {
   bestRank: RankGrade;
   bestAccuracy: number;
   cleared: boolean;
+}
+
+export interface EndlessRecord {
+  bestScore: number;
+  bestMeasures: number;
+  maxBpm: number;
+  bestCombo: number;
 }

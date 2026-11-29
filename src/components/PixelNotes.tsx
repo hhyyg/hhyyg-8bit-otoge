@@ -150,6 +150,38 @@ const PixelFlags: React.FC<{ stemX: number; count: 1 | 2; color: string }> = ({
   );
 };
 
+/** Crisp 5x7 8-bit pixel digit '3' with optional tuplet bracket wings above triplets. */
+const PixelTripletMark: React.FC<{
+  leftX: number;
+  rightX: number;
+  color: string;
+  showBracket?: boolean;
+}> = ({ leftX, rightX, color, showBracket = true }) => {
+  const midX = Math.round((leftX + rightX) / 2);
+  const x = midX - 2;
+  const y = 12;
+  return (
+    <g fill={color}>
+      {/* Pixel '3' (5w x 7h) */}
+      <rect x={x} y={y} width={4} height={1} />
+      <rect x={x + 3} y={y + 1} width={1.5} height={2} />
+      <rect x={x + 1} y={y + 3} width={3} height={1} />
+      <rect x={x + 3} y={y + 4} width={1.5} height={2} />
+      <rect x={x} y={y + 6} width={4} height={1} />
+      {showBracket && (
+        <>
+          {/* Left bracket wing */}
+          <rect x={leftX} y={y + 3} width={Math.max(2, x - 2 - leftX)} height={1} />
+          <rect x={leftX} y={y + 3} width={1} height={3.5} />
+          {/* Right bracket wing */}
+          <rect x={x + 6} y={y + 3} width={Math.max(2, rightX - (x + 6))} height={1} />
+          <rect x={rightX - 1} y={y + 3} width={1} height={3.5} />
+        </>
+      )}
+    </g>
+  );
+};
+
 interface BeatNotationProps {
   mask: BeatMask;
   measureInRow: number;
@@ -177,24 +209,34 @@ export const PixelBeatNotation: React.FC<BeatNotationProps> = ({
   const baseSlot = beatInMeasure * 4;
   const cx = (sub: number) => getSlotCenterX(measureInRow, baseSlot + sub);
   const stemX = (sub: number) => Math.round(cx(sub) + 1.5);
+  /** Exact 1/3-beat center X for triplet index k = 0, 1, 2 (matches playhead 1:1). */
+  const tripCx = (k: number) => getSlotCenterX(measureInRow, baseSlot + k * (4 / 3));
+  const tripStemX = (k: number) => Math.round(tripCx(k) + 1.5);
   const cy = SHEET_GEOM.noteheadY;
   const restColor = isPastBeat ? GB_COLORS.light : GB_COLORS.darkest;
 
-  // Determine overall beam color based on whether all notes in the beat were hit
-  const activeSubs = [0, 1, 2, 3].filter((s) => mask[s] === '1');
+  const isTriplet = mask === 'T111' || mask === 'T101';
+  const activeSubs = isTriplet
+    ? mask === 'T111'
+      ? [0, 1, 2]
+      : [0, 2]
+    : [0, 1, 2, 3].filter((s) => mask[s] === '1');
   const allCleared =
     activeSubs.length > 0 &&
     activeSubs.every((s) => subStatuses[s] === 'perfect' || subStatuses[s] === 'good');
   const beamColor = allCleared ? GB_COLORS.light : GB_COLORS.darkest;
 
-  const renderNote = (sub: number, options?: { dot?: boolean; flags?: 1 | 2 }) => {
-    const status = subStatuses[sub];
+  const renderNoteAt = (
+    subKey: number,
+    xCenter: number,
+    sX: number,
+    options?: { dot?: boolean; flags?: 1 | 2 }
+  ) => {
+    const status = subStatuses[subKey];
     const color = getNoteColor(status);
-    const xCenter = cx(sub);
-    const sX = stemX(sub);
 
     return (
-      <g key={`n-${sub}`}>
+      <g key={`n-${subKey}`}>
         <PixelNotehead cx={xCenter} cy={cy} color={color} />
         <rect
           x={sX}
@@ -207,11 +249,14 @@ export const PixelBeatNotation: React.FC<BeatNotationProps> = ({
           <rect x={Math.round(xCenter + 5)} y={cy - 1} width={2.2} height={2.2} fill={color} />
         )}
         {options?.flags && <PixelFlags stemX={sX} count={options.flags} color={color} />}
-        {sparkSub === sub && <PixelHitSpark cx={xCenter} cy={cy} />}
+        {sparkSub === subKey && <PixelHitSpark cx={xCenter} cy={cy} />}
         {status === 'miss' && <PixelMissMark cx={xCenter} />}
       </g>
     );
   };
+
+  const renderNote = (sub: number, options?: { dot?: boolean; flags?: 1 | 2 }) =>
+    renderNoteAt(sub, cx(sub), stemX(sub), options);
 
   const renderBeam = (fromSub: number, toSub: number, level: 1 | 2) => {
     const x1 = stemX(fromSub);
@@ -377,6 +422,33 @@ export const PixelBeatNotation: React.FC<BeatNotationProps> = ({
           {renderNote(3, { flags: 2 })}
         </g>
       );
+
+    case 'T111': {
+      const s0 = tripStemX(0);
+      const s2 = tripStemX(2);
+      return (
+        <g>
+          {renderNoteAt(0, tripCx(0), s0)}
+          {renderNoteAt(1, tripCx(1), tripStemX(1))}
+          {renderNoteAt(2, tripCx(2), s2)}
+          <rect x={s0} y={SHEET_GEOM.beam1Y} width={s2 + 2 - s0} height={3} fill={beamColor} />
+          <PixelTripletMark leftX={s0} rightX={s2 + 2} color={beamColor} showBracket />
+        </g>
+      );
+    }
+
+    case 'T101': {
+      const s0 = tripStemX(0);
+      const s2 = tripStemX(2);
+      return (
+        <g>
+          {renderNoteAt(0, tripCx(0), s0, { flags: 1 })}
+          <PixelShortRest cx={tripCx(1)} color={restColor} />
+          {renderNoteAt(2, tripCx(2), s2, { flags: 1 })}
+          <PixelTripletMark leftX={s0} rightX={s2 + 3} color={beamColor} showBracket />
+        </g>
+      );
+    }
   }
 };
 

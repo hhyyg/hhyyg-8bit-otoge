@@ -17,6 +17,8 @@
     background-color: #0f380f;
     color: #0f380f;
     font-family: 'Press Start 2P', 'DotGothic16', monospace;
+    font-weight: 400;
+    font-synthesis: none;
     -webkit-tap-highlight-color: transparent;
     overscroll-behavior: none;
     user-select: none;
@@ -26,11 +28,15 @@
 
 .font-gb {
   font-family: 'Press Start 2P', 'DotGothic16', monospace;
+  font-weight: 400;
+  font-synthesis: none;
   font-variant-numeric: tabular-nums;
 }
 
 .font-gb-jp {
   font-family: 'DotGothic16', 'Press Start 2P', monospace;
+  font-weight: 400;
+  font-synthesis: none;
   font-variant-numeric: tabular-nums;
 }
 

@@ -161,6 +161,7 @@ export const GameScreen: React.FC<GameScreenProps> = ({
 
       window.setTimeout(() => {
         onFinish({
+          mode: 'STAGE',
           stageId: stage.id,
           stageCode: stage.code,
           stageTitle: stage.title,
