@@ -2,13 +2,14 @@ import type { BeatMask, DrumHit, MeasureData } from '../types/game';
 
 export const ENDLESS_START_BPM = 80;
 export const ENDLESS_BPM_STEP = 1;
+export const ENDLESS_BPM_INTERVAL_MEASURES = 4;
 export const ENDLESS_MAX_BPM = 164;
 export const ENDLESS_MAX_SOUND_LEVEL = 6;
 
-/** BPM increases gradually every 2 measures (M1-2: 80, M3-4: 81, M5-6: 82, ...). */
+/** BPM increases gradually by +1 every 4 measures (M1-4: 80, M5-8: 81, M9-12: 82, ...). */
 export function getEndlessBpm(measureIndex: number): number {
-  const pairIndex = Math.floor(Math.max(0, measureIndex) / 2);
-  return Math.min(ENDLESS_MAX_BPM, ENDLESS_START_BPM + pairIndex * ENDLESS_BPM_STEP);
+  const blockIndex = Math.floor(Math.max(0, measureIndex) / ENDLESS_BPM_INTERVAL_MEASURES);
+  return Math.min(ENDLESS_MAX_BPM, ENDLESS_START_BPM + blockIndex * ENDLESS_BPM_STEP);
 }
 
 /** Sound arrangement layers up every 4 measures from Level 1 to Level 6. */

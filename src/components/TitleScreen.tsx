@@ -200,8 +200,8 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({
 
               <div className="flex flex-col gap-1.5 font-gb-jp text-[11px] leading-snug text-[#0f380f]">
                 <p>・中央に2小節だけ表示。右と左が交互に次の小節へ切り替わります。</p>
-                <p>・2小節ごとにBPMが少しずつ加速（{ENDLESS_START_BPM}〜{ENDLESS_MAX_BPM} BPM）。</p>
-                <p>・4小節ごとに8ビット音源のパートが増え、最大LV.6まで豪華になります。</p>
+                <p>・4小節ごとにBPMが1ずつ加速（{ENDLESS_START_BPM}〜{ENDLESS_MAX_BPM} BPM）。</p>
+                <p>・4小節ごとに8ビット音源のパートが増え、三連符もたまに登場します。</p>
               </div>
             </div>
 

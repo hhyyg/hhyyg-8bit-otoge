@@ -103,7 +103,7 @@ export const EndlessRhythmSheet: React.FC<EndlessRhythmSheetProps> = ({
 
       {/* Large Centered 2-Measure Ping-Pong Sheet */}
       <div className="relative w-full my-auto px-0.5">
-        {/* Left & Right Measure Indicators */}
+        {/* Left & Right Measure Numbers (simple static #1, #50, etc. — no NEXT or blink) */}
         <div className="grid grid-cols-2 px-1 mb-1">
           {slots.map(({ slotIdx, slot }) => {
             const isActive = slot.measureIndex === activeMeasureIndex && countInLabel === null;
@@ -112,19 +112,13 @@ export const EndlessRhythmSheet: React.FC<EndlessRhythmSheetProps> = ({
                 key={slotIdx}
                 className={`flex items-center ${slotIdx === 0 ? 'justify-start' : 'justify-start pl-1'}`}
               >
-                {slot.isNextPreview ? (
-                  <span className="font-gb text-[8px] sm:text-[9px] tracking-tight text-[#306230] animate-gb-blink whitespace-nowrap">
-                    NEXT #{String(slot.measureIndex + 1).padStart(2, '0')} ▶
-                  </span>
-                ) : (
-                  <span
-                    className={`font-gb text-[8px] sm:text-[9px] tracking-tight whitespace-nowrap ${
-                      isActive ? 'text-[#0f380f]' : 'text-[#306230]'
-                    }`}
-                  >
-                    #{String(slot.measureIndex + 1).padStart(2, '0')}
-                  </span>
-                )}
+                <span
+                  className={`font-gb text-[8px] sm:text-[9px] tracking-tight whitespace-nowrap ${
+                    isActive ? 'text-[#0f380f]' : 'text-[#306230]'
+                  }`}
+                >
+                  #{slot.measureIndex + 1}
+                </span>
               </div>
             );
           })}

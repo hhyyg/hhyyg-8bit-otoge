@@ -380,22 +380,20 @@ export const EndlessGameScreen: React.FC<EndlessGameScreenProps> = ({
           }
 
           if (activeM !== currentMeasureRef.current) {
+            const prevBpm = getEndlessBpm(currentMeasureRef.current);
             currentMeasureRef.current = activeM;
             setCurrentMeasure(activeM);
             setNoteVersion((v) => v + 1);
 
             const soundLv = getEndlessSoundLevel(activeM);
-            const pairIdx = Math.floor(activeM / 2);
+            const newBpm = getEndlessBpm(activeM);
             if (soundLv > lastAnnouncedSoundLvRef.current) {
               lastAnnouncedSoundLvRef.current = soundLv;
-              lastAnnouncedPairRef.current = pairIdx;
+              lastAnnouncedPairRef.current = activeM;
               showBanner(`SOUND LV.${soundLv}!`);
-            } else if (pairIdx > lastAnnouncedPairRef.current) {
-              lastAnnouncedPairRef.current = pairIdx;
-              const newBpm = getEndlessBpm(activeM);
-              if (newBpm > getEndlessBpm(activeM - 1)) {
-                showBanner(`BPM UP! ${newBpm}`);
-              }
+            } else if (newBpm > prevBpm && activeM !== lastAnnouncedPairRef.current) {
+              lastAnnouncedPairRef.current = activeM;
+              showBanner(`BPM UP! ${newBpm}`);
             }
           }
 

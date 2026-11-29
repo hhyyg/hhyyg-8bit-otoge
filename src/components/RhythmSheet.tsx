@@ -71,12 +71,26 @@ export const RhythmSheet: React.FC<RhythmSheetProps> = ({
 
         return (
           <div key={rowIndex} className="relative w-full">
-            {/* Subtle pixel lookahead label when this row preloads the upcoming 4 measures */}
-            {data.isNextPreview && (
-              <div className="pointer-events-none absolute -top-2.5 left-1 z-20 font-gb text-[8px] sm:text-[9px] tracking-tight text-[#306230] animate-gb-blink">
-                NEXT {String(rowStartMeasure + 1).padStart(2, '0')}-{String(rowStartMeasure + rowMeasures.length).padStart(2, '0')} ▶
-              </div>
-            )}
+            {/* Simple static measure numbers (#1, #2, ...) above each measure */}
+            <div className="grid grid-cols-4 px-1 mb-0.5">
+              {rowMeasures.map((_, mInRow) => {
+                const mNum = rowStartMeasure + mInRow + 1;
+                const isCurrentMeasure =
+                  countInLabel === null &&
+                  currentStepFloat >= (mNum - 1) * 8 &&
+                  currentStepFloat < mNum * 8;
+                return (
+                  <span
+                    key={mNum}
+                    className={`font-gb text-[8px] sm:text-[9px] tracking-tight whitespace-nowrap ${
+                      isCurrentMeasure ? 'text-[#0f380f]' : 'text-[#306230]'
+                    }`}
+                  >
+                    #{mNum}
+                  </span>
+                );
+              })}
+            </div>
 
             {/* Floating pixel judgment text (PERFECT! / GOOD! / MISS) */}
             {rowPopups.map((popup) => (
