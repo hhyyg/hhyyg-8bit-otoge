@@ -17,6 +17,24 @@ export function getEndlessSoundLevel(measureIndex: number): number {
   return Math.min(ENDLESS_MAX_SOUND_LEVEL, Math.floor(Math.max(0, measureIndex) / 4) + 1);
 }
 
+/**
+ * Key modulation (semitones) at milestone BPMs for exhilarating progression:
+ *   BPM 80-89:  +0 (Cm / Eb)
+ *   BPM 90-99:  +2 (Dm / F)
+ *   BPM 100-109:+4 (Em / G)
+ *   BPM 110-119:+5 (Fm / Ab)
+ *   BPM 120-129:+7 (Gm / Bb)
+ *   BPM 130+:   +9 (Am / C)
+ */
+export function getEndlessTranspose(bpm: number): number {
+  if (bpm < 90) return 0;
+  if (bpm < 100) return 2;
+  if (bpm < 110) return 4;
+  if (bpm < 120) return 5;
+  if (bpm < 130) return 7;
+  return 9;
+}
+
 export const SOUND_LAYER_NAMES: Record<number, string> = {
   1: 'BASE GROOVE',
   2: 'LEAD + SNARE',

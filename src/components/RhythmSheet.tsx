@@ -1,6 +1,6 @@
 import React from 'react';
 import type { ChartNote, JudgmentPopup, MeasureData } from '../types/game';
-import { GB_COLORS, PixelBeatNotation, SHEET_GEOM } from './PixelNotes';
+import { GB_COLORS, PixelBeatNotation, PixelJudgmentIcon, SHEET_GEOM } from './PixelNotes';
 
 export interface SheetRowData {
   startMeasure: number;
@@ -22,10 +22,12 @@ interface RhythmSheetProps {
   popups: JudgmentPopup[];
   /** Optional count-in display text ("READY", "3", "2", "1") */
   countInLabel: string | null;
+  /** Current stage BPM displayed centered above the sheet */
+  bpm: number;
 }
 
 /**
- * 8-Measure (2 rows x 4 measures) Game Boy rhythm sheet matching Edition 2:
+ * 8-Measure (2 rows x 4 measures) Game Boy rhythm sheet:
  * - Vertical measure bar lines ONLY (no horizontal staff line).
  * - Perfectly aligned note baselines across every measure.
  * - Independent row preloading so the upcoming 4 measures appear before a row transition.
@@ -39,6 +41,7 @@ export const RhythmSheet: React.FC<RhythmSheetProps> = ({
   recentSparkStep,
   popups,
   countInLabel,
+  bpm,
 }) => {
   const rowConfigs: { rowIndex: 0 | 1; data: SheetRowData }[] = [
     { rowIndex: 0, data: topRow },
@@ -47,6 +50,21 @@ export const RhythmSheet: React.FC<RhythmSheetProps> = ({
 
   return (
     <div className="relative flex-1 flex flex-col justify-center gap-3 px-2 py-2 overflow-hidden">
+      {/* Large Centered Current BPM above measure numbers */}
+      <div className="shrink-0 text-center mb-4 sm:mb-5">
+        <div
+          className="inline-flex items-baseline gap-2 text-[#306230]"
+          aria-label={`現在のBPM ${bpm}`}
+        >
+          <span className="font-gb text-xs sm:text-sm leading-none tracking-wider">
+            BPM
+          </span>
+          <span className="font-gb text-2xl sm:text-3xl leading-none tracking-tight">
+            {bpm}
+          </span>
+        </div>
+      </div>
+
       {rowConfigs.map(({ rowIndex, data }) => {
         const rowStartMeasure = data.startMeasure;
         const rowStartStep = rowStartMeasure * 8;
@@ -72,19 +90,13 @@ export const RhythmSheet: React.FC<RhythmSheetProps> = ({
         return (
           <div key={rowIndex} className="relative w-full">
             {/* Simple static measure numbers (#1, #2, ...) above each measure */}
-            <div className="grid grid-cols-4 px-1 mb-0.5">
+            <div className="grid grid-cols-4 px-1 mb-1.5">
               {rowMeasures.map((_, mInRow) => {
                 const mNum = rowStartMeasure + mInRow + 1;
-                const isCurrentMeasure =
-                  countInLabel === null &&
-                  currentStepFloat >= (mNum - 1) * 8 &&
-                  currentStepFloat < mNum * 8;
                 return (
                   <span
                     key={mNum}
-                    className={`font-gb text-[8px] sm:text-[9px] tracking-tight whitespace-nowrap ${
-                      isCurrentMeasure ? 'text-[#0f380f]' : 'text-[#306230]'
-                    }`}
+                    className="font-gb text-sm sm:text-base leading-none tracking-tight whitespace-nowrap text-[#306230]"
                   >
                     #{mNum}
                   </span>
@@ -92,14 +104,14 @@ export const RhythmSheet: React.FC<RhythmSheetProps> = ({
               })}
             </div>
 
-            {/* Floating pixel judgment text (PERFECT! / GOOD! / MISS) */}
+            {/* Floating universal pixel judgment symbols (★ / ○ / ✕) */}
             {rowPopups.map((popup) => (
               <div
                 key={popup.id}
-                style={{ left: `${Math.min(86, Math.max(14, popup.xPercent))}%` }}
-                className="pointer-events-none absolute -top-2 z-20 animate-gb-pop font-gb text-[10px] sm:text-xs tracking-tight text-[#0f380f] whitespace-nowrap"
+                style={{ left: `${Math.min(92, Math.max(8, popup.xPercent))}%` }}
+                className="pointer-events-none absolute -top-3 z-20 animate-gb-pop"
               >
-                {popup.text}
+                <PixelJudgmentIcon type={popup.text} />
               </div>
             ))}
 

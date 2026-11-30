@@ -1,6 +1,12 @@
 import React from 'react';
 import type { ChartNote, JudgmentPopup, MeasureData } from '../types/game';
-import { GB_COLORS, PixelBeatNotation, SHEET_GEOM } from './PixelNotes';
+import {
+  GB_COLORS,
+  PixelBeatNotation,
+  PixelJudgmentIcon,
+  PixelSparkleStar,
+  SHEET_GEOM,
+} from './PixelNotes';
 
 export interface EndlessSlotView {
   measureIndex: number;
@@ -11,25 +17,24 @@ export interface EndlessSlotView {
 interface EndlessRhythmSheetProps {
   leftSlot: EndlessSlotView;
   rightSlot: EndlessSlotView;
-  /** Active measure index currently being played (0, 1, 2, ...). */
-  activeMeasureIndex: number;
   /** Map from global stepIndex -> ChartNote (pruned O(1) window). */
   noteByStep: Map<number, ChartNote>;
   /** Continuous song position in 16th-note steps (negative during count-in). */
   currentStepFloat: number;
   /** Most recently struck global stepIndex for starburst effect. */
   recentSparkStep: number | null;
+  /** Escalation tier (0..3) for consecutive PERFECT hit sparks. */
+  recentSparkTier?: 0 | 1 | 2 | 3;
   /** Active floating judgment popups (blockIndex stores measureIndex in Endless Mode). */
   popups: JudgmentPopup[];
   /** Count-in label ("READY", "3", "2", "1") */
   countInLabel: string | null;
-  /** Temporary speed-up or sound-layer-up banner */
-  eventBanner: string | null;
   /** Current live BPM */
   liveBpm: number;
-  /** Current sound arrangement level (1..6) and name */
-  soundLevel: number;
-  soundLayerName: string;
+  /** True briefly whenever BPM rises by +5 (85, 90, 95...) */
+  isBpmSparkling?: boolean;
+  /** Monotonic key to restart sparkle animations cleanly */
+  bpmSparkleKey?: number;
 }
 
 /** Full-width 2-measure viewBox so the 2 Endless measures display large and bold! */
@@ -38,16 +43,15 @@ const ENDLESS_VIEW_WIDTH = SHEET_GEOM.leftPad * 2 + SHEET_GEOM.measureWidth * 2;
 export const EndlessRhythmSheet: React.FC<EndlessRhythmSheetProps> = ({
   leftSlot,
   rightSlot,
-  activeMeasureIndex,
   noteByStep,
   currentStepFloat,
   recentSparkStep,
+  recentSparkTier = 0,
   popups,
   countInLabel,
-  eventBanner,
   liveBpm,
-  soundLevel,
-  soundLayerName,
+  isBpmSparkling = false,
+  bpmSparkleKey = 0,
 }) => {
   const slots: { slotIdx: 0 | 1; slot: EndlessSlotView }[] = [
     { slotIdx: 0, slot: leftSlot },
@@ -71,68 +75,84 @@ export const EndlessRhythmSheet: React.FC<EndlessRhythmSheetProps> = ({
   );
 
   return (
-    <div className="relative flex-1 flex flex-col justify-between px-2 py-2 overflow-hidden">
-      {/* Top status strip: Sound Layer Equalizer + Groove indicator / Event Banner */}
-      <div className="shrink-0 flex items-center justify-between gap-2 px-1 min-h-[24px]">
-        <div className="flex items-center gap-1.5">
-          <span className="font-gb text-[9px] text-[#306230]">
-            LV.{soundLevel}
-          </span>
-          <div className="flex items-end gap-0.5 h-3" aria-label={`サウンドレベル ${soundLevel} / 6`}>
-            {[1, 2, 3, 4, 5, 6].map((lv) => (
+    <div className="relative flex-1 flex flex-col justify-center px-2 py-2 overflow-hidden">
+      {/* Large Centered Current BPM above measure numbers (sparkles every +5 BPM!) */}
+      <div className="shrink-0 text-center mb-8 sm:mb-10">
+        <div
+          key={isBpmSparkling ? `bpm-sparkle-${bpmSparkleKey}` : 'bpm-steady'}
+          className={`relative inline-flex items-baseline gap-2 px-3 py-1 text-[#306230] ${
+            isBpmSparkling ? 'animate-gb-bpm-flash' : ''
+          }`}
+          aria-label={`現在のBPM ${liveBpm}`}
+        >
+          {isBpmSparkling && (
+            <>
               <span
-                key={lv}
-                style={{ height: `${5 + lv * 1.2}px` }}
-                className={`w-1.5 border border-[#0f380f] ${
-                  lv <= soundLevel ? 'bg-[#0f380f]' : 'bg-[#9bbc0f]'
-                }`}
-              />
-            ))}
-          </div>
-          <span className="font-gb text-[8px] sm:text-[9px] text-[#306230] hidden sm:inline">
-            {soundLayerName}
+                className="pointer-events-none absolute -top-2.5 -left-2 animate-gb-sparkle"
+                style={{ animationDelay: '0ms' }}
+              >
+                <PixelSparkleStar className="w-4 h-4" color={GB_COLORS.darkest} />
+              </span>
+              <span
+                className="pointer-events-none absolute -top-3.5 left-1/2 -translate-x-1/2 animate-gb-sparkle"
+                style={{ animationDelay: '120ms' }}
+              >
+                <PixelSparkleStar className="w-3.5 h-3.5" color={GB_COLORS.dark} />
+              </span>
+              <span
+                className="pointer-events-none absolute -top-2 -right-2.5 animate-gb-sparkle"
+                style={{ animationDelay: '70ms' }}
+              >
+                <PixelSparkleStar className="w-4 h-4" color={GB_COLORS.darkest} />
+              </span>
+              <span
+                className="pointer-events-none absolute -bottom-1.5 -left-3 animate-gb-sparkle"
+                style={{ animationDelay: '180ms' }}
+              >
+                <PixelSparkleStar className="w-3 h-3" color={GB_COLORS.dark} />
+              </span>
+              <span
+                className="pointer-events-none absolute -bottom-2 -right-2 animate-gb-sparkle"
+                style={{ animationDelay: '220ms' }}
+              >
+                <PixelSparkleStar className="w-3.5 h-3.5" color={GB_COLORS.darkest} />
+              </span>
+            </>
+          )}
+          <span className="font-gb text-xs sm:text-sm leading-none tracking-wider">
+            BPM
+          </span>
+          <span className="font-gb text-2xl sm:text-3xl leading-none tracking-tight">
+            {liveBpm}
           </span>
         </div>
-
-        {eventBanner && (
-          <div className="font-gb text-[9px] text-[#0f380f] bg-[#8bac0f] border-2 border-[#0f380f] px-1.5 py-0.5 animate-gb-blink whitespace-nowrap">
-            {eventBanner}
-          </div>
-        )}
       </div>
 
       {/* Large Centered 2-Measure Ping-Pong Sheet */}
-      <div className="relative w-full my-auto px-0.5">
-        {/* Left & Right Measure Numbers (simple static #1, #50, etc. — no NEXT or blink) */}
-        <div className="grid grid-cols-2 px-1 mb-1">
-          {slots.map(({ slotIdx, slot }) => {
-            const isActive = slot.measureIndex === activeMeasureIndex && countInLabel === null;
-            return (
-              <div
-                key={slotIdx}
-                className={`flex items-center ${slotIdx === 0 ? 'justify-start' : 'justify-start pl-1'}`}
-              >
-                <span
-                  className={`font-gb text-[8px] sm:text-[9px] tracking-tight whitespace-nowrap ${
-                    isActive ? 'text-[#0f380f]' : 'text-[#306230]'
-                  }`}
-                >
-                  #{slot.measureIndex + 1}
-                </span>
-              </div>
-            );
-          })}
+      <div className="relative w-full px-0.5">
+        {/* Left & Right Measure Numbers (~80% scaled, constant #306230) */}
+        <div className="grid grid-cols-2 px-1 mb-2">
+          {slots.map(({ slotIdx, slot }) => (
+            <div
+              key={slotIdx}
+              className={`flex items-center ${slotIdx === 0 ? 'justify-start' : 'justify-start pl-1'}`}
+            >
+              <span className="font-gb text-lg sm:text-[22px] leading-none tracking-tight whitespace-nowrap text-[#306230]">
+                #{slot.measureIndex + 1}
+              </span>
+            </div>
+          ))}
         </div>
 
         <div className="relative w-full">
-          {/* Floating pixel judgment text (consistent typography with Normal Mode) */}
+          {/* Floating universal pixel judgment symbols (★ / ○ / |) */}
           {visiblePopups.map((popup) => (
             <div
               key={popup.id}
-              style={{ left: `${Math.min(86, Math.max(14, popup.xPercent))}%` }}
-              className="pointer-events-none absolute -top-2 z-20 animate-gb-pop font-gb text-[10px] sm:text-xs tracking-tight text-[#0f380f] whitespace-nowrap"
+              style={{ left: `${Math.min(92, Math.max(8, popup.xPercent))}%` }}
+              className="pointer-events-none absolute -top-3 z-20 animate-gb-pop"
             >
-              {popup.text}
+              <PixelJudgmentIcon type={popup.text} />
             </div>
           ))}
 
@@ -182,6 +202,7 @@ export const EndlessRhythmSheet: React.FC<EndlessRhythmSheetProps> = ({
                     beatInMeasure={beatIdx}
                     subStatuses={subStatuses}
                     sparkSub={sparkSub}
+                    sparkTier={recentSparkTier}
                     isPastBeat={isPastBeat}
                   />
                 );
@@ -205,21 +226,6 @@ export const EndlessRhythmSheet: React.FC<EndlessRhythmSheetProps> = ({
               <polygon points="-3.5,72 3.5,72 0,67" fill={GB_COLORS.darkest} />
             </g>
           </svg>
-        </div>
-      </div>
-
-      {/* Bottom live status bar: Current Measure & Live BPM right below the sheet */}
-      <div className="shrink-0 border-2 border-[#0f380f] bg-[#8bac0f]/35 px-3 py-1.5 flex items-center justify-between gap-2">
-        <div className="flex items-baseline gap-1 whitespace-nowrap">
-          <span className="font-gb text-xs sm:text-sm leading-none text-[#0f380f]">
-            {activeMeasureIndex + 1}
-          </span>
-          <span className="font-gb-jp text-[11px] leading-none text-[#0f380f]">
-            小節目
-          </span>
-        </div>
-        <div className="font-gb text-xs sm:text-sm leading-none text-[#0f380f] whitespace-nowrap">
-          BPM {liveBpm}
         </div>
       </div>
 

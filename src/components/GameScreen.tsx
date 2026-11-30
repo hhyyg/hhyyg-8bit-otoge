@@ -9,7 +9,7 @@ import type {
   RankGrade,
   StageDefinition,
 } from '../types/game';
-import { PixelHeart, PixelMetronome } from './PixelNotes';
+import { PixelHeart, PixelMenuIcon } from './PixelNotes';
 import { RhythmSheet } from './RhythmSheet';
 
 interface GameScreenProps {
@@ -97,8 +97,6 @@ export const GameScreen: React.FC<GameScreenProps> = ({
   const missRef = useRef(0);
 
   // React UI state
-  const [score, setScore] = useState(0);
-  const [combo, setCombo] = useState(0);
   const [hp, setHp] = useState(MAX_HP);
   const [currentStepFloat, setCurrentStepFloat] = useState(-COUNT_IN_BEATS * 4);
   const [noteVersion, setNoteVersion] = useState(0);
@@ -251,7 +249,6 @@ export const GameScreen: React.FC<GameScreenProps> = ({
         }
 
         if (missedAny) {
-          setCombo(0);
           setHp(hpRef.current);
           setNoteVersion((v) => v + 1);
           if (hpRef.current <= 0) {
@@ -322,8 +319,6 @@ export const GameScreen: React.FC<GameScreenProps> = ({
       }
 
       gbAudio.playTapFeedback('PERFECT!');
-      setScore(scoreRef.current);
-      setCombo(comboRef.current);
       setRecentSparkStep(bestNote.stepIndex);
       setNoteVersion((v) => v + 1);
       spawnPopup('PERFECT!', bestNote.stepIndex);
@@ -343,8 +338,6 @@ export const GameScreen: React.FC<GameScreenProps> = ({
       }
 
       gbAudio.playTapFeedback('GOOD!');
-      setScore(scoreRef.current);
-      setCombo(comboRef.current);
       setRecentSparkStep(bestNote.stepIndex);
       setNoteVersion((v) => v + 1);
       spawnPopup('GOOD!', bestNote.stepIndex);
@@ -359,7 +352,6 @@ export const GameScreen: React.FC<GameScreenProps> = ({
       hpRef.current = Math.max(0, hpRef.current - 1);
 
       gbAudio.playTapFeedback('MISS');
-      setCombo(0);
       setHp(hpRef.current);
       setNoteVersion((v) => v + 1);
       spawnPopup('MISS', bestNote.stepIndex);
@@ -467,14 +459,6 @@ export const GameScreen: React.FC<GameScreenProps> = ({
     else if (beatsLeft >= 1) countInLabel = String(beatsLeft);
   }
 
-  // Animated metronome pendulum side in exact sync with quarter beats
-  const quarterBeatIndex = Math.floor(currentStepFloat / 4);
-  const beatSide: 'left' | 'right' | 'center' = isPaused
-    ? 'center'
-    : ((quarterBeatIndex % 2) + 2) % 2 === 0
-      ? 'left'
-      : 'right';
-
   // Build 3 heart states from 6 half-hearts
   const heartStates: ('full' | 'half' | 'empty')[] = [0, 1, 2].map((idx) => {
     const rem = hp - idx * 2;
@@ -483,108 +467,21 @@ export const GameScreen: React.FC<GameScreenProps> = ({
     return 'empty';
   });
 
-  const formattedScore = String(score).padStart(6, '0');
-  const formattedMeasure = String(clampedMeasureIdx + 1).padStart(2, '0');
-  const formattedTotalMeasures = String(totalMeasures).padStart(2, '0');
-
   return (
     <div className="relative w-full h-full flex flex-col bg-[#9bbc0f] text-[#0f380f] gb-lcd-grid overflow-hidden">
-      {/* ==================== 1. TOP GAME BOY HUD BAR (Matches Edition 2) ==================== */}
-      <header className="shrink-0 p-1.5 pb-1 bg-[#9bbc0f]">
-        <div className="relative border-[3px] border-[#0f380f] bg-[#9bbc0f] p-0.5">
-          {/* Corner pixel rivets */}
-          <span className="absolute -top-0.5 -left-0.5 w-2 h-2 bg-[#0f380f]" />
-          <span className="absolute -top-0.5 -right-0.5 w-2 h-2 bg-[#0f380f]" />
-          <span className="absolute -bottom-0.5 -left-0.5 w-2 h-2 bg-[#0f380f]" />
-          <span className="absolute -bottom-0.5 -right-0.5 w-2 h-2 bg-[#0f380f]" />
-
-          <div className="border-2 border-[#0f380f] px-2 py-1.5 grid grid-cols-[1.15fr_1fr_0.9fr] items-center gap-1">
-            {/* Left: STAGE + BPM */}
-            <div className="flex flex-col gap-1 min-w-0">
-              <span className="font-gb text-[10px] sm:text-[11px] leading-none tracking-tight truncate">
-                {stage.code}
-              </span>
-              <span className="font-gb text-[10px] sm:text-[11px] leading-none tracking-tight">
-                BPM {stage.bpm}
-              </span>
-            </div>
-
-            {/* Center: SCORE */}
-            <div className="flex flex-col items-center gap-1 min-w-0">
-              <span className="font-gb text-[10px] sm:text-[11px] leading-none tracking-tight">
-                SCORE
-              </span>
-              <span className="font-gb text-[10px] sm:text-[11px] leading-none tracking-tight">
-                {formattedScore}
-              </span>
-            </div>
-
-            {/* Right: COMBO + 3 PIXEL HEARTS */}
-            <div className="flex flex-col items-end gap-1 min-w-0">
-              <div className="flex items-baseline gap-1.5">
-                <span className="font-gb text-[9px] sm:text-[10px] leading-none">CMB</span>
-                <span className="font-gb text-[10px] sm:text-[11px] leading-none">
-                  {String(combo).padStart(2, '0')}
-                </span>
-              </div>
-              <div className="flex items-center gap-1" aria-label={`ライフ ${hp} / ${MAX_HP}`}>
-                {heartStates.map((st, idx) => (
-                  <PixelHeart key={idx} state={st} className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
-                ))}
-              </div>
-            </div>
-          </div>
-        </div>
-      </header>
-
-      {/* ==================== 2. MEASURE SUB-HEADER + METRONOME BOX ==================== */}
-      <div className="shrink-0 flex items-stretch justify-between gap-1.5 px-1.5 pt-0.5">
-        <div className="flex-1 flex items-center justify-between border-[3px] border-[#0f380f] bg-[#9bbc0f] px-2.5 py-1.5">
-          <div className="font-gb text-[10px] sm:text-xs leading-none tracking-tight whitespace-nowrap">
-            MEASURE {formattedMeasure} / {formattedTotalMeasures}
-          </div>
-
-          {/* Utility pixel controls (Mute + Pause) */}
-          <div className="flex items-center gap-1">
-            <button
-              type="button"
-              onClick={onToggleMute}
-              aria-label={muted ? 'サウンドをオンにする' : 'サウンドをミュートする'}
-              className="min-w-[32px] min-h-[28px] px-1.5 border-2 border-[#0f380f] bg-[#9bbc0f] active:bg-[#8bac0f] font-gb text-[9px] flex items-center justify-center cursor-pointer"
-              title={muted ? 'SOUND OFF' : 'SOUND ON'}
-            >
-              {muted ? 'MUTE' : 'SFX'}
-            </button>
-            <button
-              type="button"
-              onClick={togglePause}
-              aria-label="一時停止"
-              className="min-w-[32px] min-h-[28px] px-1.5 border-2 border-[#0f380f] bg-[#9bbc0f] active:bg-[#8bac0f] font-gb text-[9px] flex items-center justify-center cursor-pointer"
-              title="PAUSE"
-            >
-              II
-            </button>
-          </div>
-        </div>
-
-        {/* Top-Right Animated Pixel Metronome Box (click to toggle click track) */}
+      {/* ==================== 1. MINIMAL TOP BAR (MENU ICON LEFT) ==================== */}
+      <header className="shrink-0 flex items-center justify-start px-3 pt-2.5 pb-1">
         <button
           type="button"
-          onClick={() => {
-            setMetronomeClickOn((prev) => !prev);
-            gbAudio.playUiBlip(true);
-          }}
-          aria-label={metronomeClickOn ? 'メトロノーム音をオフにする' : 'メトロノーム音をオンにする'}
-          title={metronomeClickOn ? 'CLICK ON' : 'CLICK OFF'}
-          className={`shrink-0 w-12 h-12 border-[3px] border-[#0f380f] flex flex-col items-center justify-center cursor-pointer transition-colors ${
-            metronomeClickOn ? 'bg-[#8bac0f]' : 'bg-[#9bbc0f]'
-          }`}
+          onClick={togglePause}
+          aria-label="メニューを開く"
+          className="w-10 h-10 border-[3px] border-[#0f380f] bg-[#9bbc0f] active:bg-[#8bac0f] flex items-center justify-center cursor-pointer"
         >
-          <PixelMetronome beatSide={beatSide} className="w-9 h-9" />
+          <PixelMenuIcon className="w-5 h-5" />
         </button>
-      </div>
+      </header>
 
-      {/* ==================== 3. CENTER 8-MEASURE RHYTHM SHEET ==================== */}
+      {/* ==================== 2. CENTER BPM + 8-MEASURE RHYTHM SHEET ==================== */}
       <RhythmSheet
         topRow={topRow}
         bottomRow={bottomRow}
@@ -593,7 +490,18 @@ export const GameScreen: React.FC<GameScreenProps> = ({
         recentSparkStep={recentSparkStep}
         popups={popups}
         countInLabel={countInLabel}
+        bpm={stage.bpm}
       />
+
+      {/* ==================== 3. HEARTS RIGHT ABOVE TAP PAD (LEFT-ALIGNED) ==================== */}
+      <div
+        className="shrink-0 flex items-center justify-start gap-2 px-3 pb-2 pt-0.5"
+        aria-label={`ライフ ${hp} / ${MAX_HP}`}
+      >
+        {heartStates.map((st, idx) => (
+          <PixelHeart key={idx} state={st} className="w-6 h-6 sm:w-7 sm:h-7" />
+        ))}
+      </div>
 
       {/* ==================== 4. SINGLE BOTTOM TAP PAD (Matches Edition 2) ==================== */}
       <div className="shrink-0 h-[36%] min-h-[168px] max-h-[260px] bg-[#0f380f] p-3 flex items-stretch justify-center border-t-4 border-[#0f380f]">
@@ -644,13 +552,13 @@ export const GameScreen: React.FC<GameScreenProps> = ({
         </button>
       </div>
 
-      {/* ==================== PAUSE OVERLAY MODAL ==================== */}
+      {/* ==================== MENU / PAUSE OVERLAY MODAL ==================== */}
       {isPaused && (
         <div className="absolute inset-0 z-40 bg-[#0f380f]/80 flex items-center justify-center p-5">
           <div className="w-full max-w-[280px] bg-[#9bbc0f] border-4 border-[#0f380f] p-1 shadow-[6px_6px_0_#0f380f]">
             <div className="border-2 border-[#0f380f] p-4 flex flex-col gap-3">
               <div className="text-center font-gb text-sm tracking-wider pb-2 border-b-2 border-[#0f380f]">
-                PAUSED
+                MENU
               </div>
               <button
                 type="button"
@@ -659,6 +567,29 @@ export const GameScreen: React.FC<GameScreenProps> = ({
               >
                 RESUME
               </button>
+              <div className="grid grid-cols-2 gap-2">
+                <button
+                  type="button"
+                  onClick={onToggleMute}
+                  className={`min-h-[40px] border-[3px] border-[#0f380f] font-gb text-[10px] cursor-pointer ${
+                    muted ? 'bg-[#8bac0f] text-[#0f380f]' : 'bg-[#9bbc0f] text-[#0f380f]'
+                  }`}
+                >
+                  {muted ? 'SFX:OFF' : 'SFX:ON'}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMetronomeClickOn((prev) => !prev);
+                    gbAudio.playUiBlip(true);
+                  }}
+                  className={`min-h-[40px] border-[3px] border-[#0f380f] font-gb text-[10px] cursor-pointer ${
+                    metronomeClickOn ? 'bg-[#8bac0f] text-[#0f380f]' : 'bg-[#9bbc0f] text-[#0f380f]'
+                  }`}
+                >
+                  {metronomeClickOn ? 'CLK:ON' : 'CLK:OFF'}
+                </button>
+              </div>
               <button
                 type="button"
                 onClick={() => {

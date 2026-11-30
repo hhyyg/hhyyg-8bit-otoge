@@ -198,6 +198,7 @@ class GameBoyAudioEngine {
   /**
    * Schedule one 16th-note step of the Endless Mode progressive chiptune loop.
    * soundLevel (1..6) progressively unlocks richer 8-bit layers every 4 measures.
+   * transposeSemitones lifts the entire song key at milestone BPMs!
    */
   public scheduleEndlessStep(
     loop: {
@@ -216,20 +217,22 @@ class GameBoyAudioEngine {
     stepIndex: number,
     soundLevel: number,
     when: number,
-    stepDuration: number
+    stepDuration: number,
+    transposeSemitones = 0
   ): void {
     const idx = ((stepIndex % loop.length) + loop.length) % loop.length;
+    const tr = transposeSemitones;
 
     // Layer 1: Minimal base bass + sparse motif + minimal drums
     const bassNote = loop.bassBase[idx];
     if (bassNote !== null) {
-      this.playTone(this.midiToFreq(bassNote), when, stepDuration * 1.6, 0.23, 'triangle');
+      this.playTone(this.midiToFreq(bassNote + tr), when, stepDuration * 1.6, 0.23, 'triangle');
     }
 
     if (soundLevel === 1) {
       const motifNote = loop.motif[idx];
       if (motifNote !== null) {
-        this.playTone(this.midiToFreq(motifNote), when, stepDuration * 1.5, 0.16, 'pulse25');
+        this.playTone(this.midiToFreq(motifNote + tr), when, stepDuration * 1.5, 0.16, 'pulse25');
       }
       const d = loop.drumsBase[idx];
       if (d) this.playDrum(d, when);
@@ -239,7 +242,7 @@ class GameBoyAudioEngine {
     // Layer 2+: Full catchy 8-bit Pulse-1 lead + full snare/kick drums
     const leadNote = loop.lead[idx];
     if (leadNote !== null) {
-      this.playTone(this.midiToFreq(leadNote), when, stepDuration * 1.4, 0.17, 'pulse25');
+      this.playTone(this.midiToFreq(leadNote + tr), when, stepDuration * 1.4, 0.17, 'pulse25');
     }
 
     const drumTrack = soundLevel >= 5 ? loop.drumsHyper : loop.drumsFull;
@@ -252,7 +255,7 @@ class GameBoyAudioEngine {
     if (soundLevel >= 3) {
       const harNote = loop.harmony[idx];
       if (harNote !== null) {
-        this.playTone(this.midiToFreq(harNote), when, stepDuration * 1.2, 0.095, 'pulse125');
+        this.playTone(this.midiToFreq(harNote + tr), when, stepDuration * 1.2, 0.095, 'pulse125');
       }
     }
 
@@ -260,24 +263,24 @@ class GameBoyAudioEngine {
     if (soundLevel >= 4) {
       const arpNote = loop.arp[idx];
       if (arpNote !== null) {
-        this.playTone(this.midiToFreq(arpNote), when, stepDuration * 0.72, 0.075, 'pulse125');
+        this.playTone(this.midiToFreq(arpNote + tr), when, stepDuration * 0.72, 0.075, 'pulse125');
       }
     }
 
     // Layer 5+: High-octave Pulse lead doubling on accented beats
     if (soundLevel >= 5 && leadNote !== null && idx % 2 === 0) {
-      this.playTone(this.midiToFreq(leadNote + 12), when, stepDuration * 0.9, 0.065, 'square');
+      this.playTone(this.midiToFreq(leadNote + tr + 12), when, stepDuration * 0.9, 0.065, 'square');
     }
 
     // Layer 6+: Syncopated octave bass + high 8-bit chord stabs
     if (soundLevel >= 6) {
       const extraBass = loop.bassExtra[idx];
       if (extraBass !== null) {
-        this.playTone(this.midiToFreq(extraBass), when, stepDuration * 0.9, 0.16, 'triangle');
+        this.playTone(this.midiToFreq(extraBass + tr), when, stepDuration * 0.9, 0.16, 'triangle');
       }
       const stab = loop.chordStab[idx];
       if (stab !== null) {
-        this.playTone(this.midiToFreq(stab), when, stepDuration * 0.85, 0.07, 'pulse25');
+        this.playTone(this.midiToFreq(stab + tr), when, stepDuration * 0.85, 0.07, 'pulse25');
       }
     }
   }
@@ -288,21 +291,62 @@ class GameBoyAudioEngine {
     this.playTone(this.midiToFreq(84), when + 0.045, 0.055, 0.14, 'pulse25');
   }
 
+  /** Joyful 8-bit rising reward flourish ("ちゃらちゃらちゃら〜♪") for every +5 BPM milestone. */
+  public playCoinChime(when?: number, transposeSemitones = 0): void {
+    const ctx = this.ensureContext();
+    const t = when ?? ctx.currentTime;
+    const tr = transposeSemitones;
+    // Bright Eb-major flourish aligned with Endless Mode's Cm/Eb key (transposes with key-ups!)
+    const flourish = [
+      { m: 75, dt: 0.0, dur: 0.052, vol: 0.22 }, // Eb5
+      { m: 79, dt: 0.048, dur: 0.052, vol: 0.22 }, // G5
+      { m: 82, dt: 0.096, dur: 0.052, vol: 0.23 }, // Bb5
+      { m: 79, dt: 0.144, dur: 0.052, vol: 0.22 }, // G5
+      { m: 82, dt: 0.192, dur: 0.052, vol: 0.24 }, // Bb5
+      { m: 87, dt: 0.24, dur: 0.06, vol: 0.25 }, // Eb6
+      { m: 91, dt: 0.295, dur: 0.28, vol: 0.25 }, // G6 (ringing finale)
+    ];
+    for (const n of flourish) {
+      this.playTone(this.midiToFreq(n.m + tr), t + n.dt, n.dur, n.vol, 'pulse25');
+    }
+    // Soft sparkling harmony on the final sustained chime
+    this.playTone(this.midiToFreq(87 + tr), t + 0.295, 0.25, 0.11, 'pulse125');
+  }
+
   /** Crisp 8-bit Game Boy metronome click (accent on beat 1). */
   public playMetronomeClick(when: number, accent: boolean): void {
     const freq = accent ? 1320 : 880;
     this.playTone(freq, when, 0.045, accent ? 0.24 : 0.15, 'square');
   }
 
-  /** Instant tactile 8-bit tap response SFX. */
-  public playTapFeedback(judgment: JudgmentType | 'NEUTRAL'): void {
+  /** Instant tactile 8-bit tap response SFX with progressive PERFECT streak sparkle. */
+  public playTapFeedback(judgment: JudgmentType | 'NEUTRAL', perfectStreak = 0): void {
     const ctx = this.ensureContext();
     const now = ctx.currentTime;
 
     if (judgment === 'PERFECT!') {
-      // Bright dual-blip Game Boy coin/hit chime
-      this.playTone(1046.5, now, 0.045, 0.25, 'pulse25');
-      this.playTone(1567.98, now + 0.038, 0.075, 0.22, 'pulse25');
+      // Escalate harmonic sparkle cleanly as consecutive PERFECT hits build up
+      if (perfectStreak >= 16) {
+        // Tier 3 (Zone!): crisp sparkling 4-note crystal flourish + high shimmer
+        this.playTone(1046.5, now, 0.036, 0.24, 'pulse25'); // C6
+        this.playTone(1318.51, now + 0.024, 0.038, 0.22, 'pulse25'); // E6
+        this.playTone(1567.98, now + 0.046, 0.055, 0.23, 'pulse25'); // G6
+        this.playTone(2093.0, now + 0.064, 0.095, 0.16, 'pulse125'); // C7 crystal tail
+      } else if (perfectStreak >= 8) {
+        // Tier 2: bright 3-note crystal chime (C6 -> G6 -> C7)
+        this.playTone(1046.5, now, 0.04, 0.25, 'pulse25');
+        this.playTone(1567.98, now + 0.032, 0.055, 0.22, 'pulse25');
+        this.playTone(2093.0, now + 0.058, 0.085, 0.14, 'pulse125');
+      } else if (perfectStreak >= 4) {
+        // Tier 1: dual chime + subtle high octave sparkle
+        this.playTone(1046.5, now, 0.045, 0.25, 'pulse25');
+        this.playTone(1567.98, now + 0.036, 0.075, 0.22, 'pulse25');
+        this.playTone(2093.0, now + 0.038, 0.065, 0.09, 'pulse125');
+      } else {
+        // Tier 0: classic crisp dual-blip Game Boy hit chime
+        this.playTone(1046.5, now, 0.045, 0.25, 'pulse25');
+        this.playTone(1567.98, now + 0.038, 0.075, 0.22, 'pulse25');
+      }
     } else if (judgment === 'GOOD!') {
       this.playTone(880, now, 0.06, 0.2, 'pulse25');
     } else if (judgment === 'MISS') {

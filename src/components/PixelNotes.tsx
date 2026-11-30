@@ -47,35 +47,68 @@ const PixelNotehead: React.FC<{ cx: number; cy: number; color: string }> = ({ cx
   );
 };
 
-/** Pixel burst radiating around a freshly hit notehead (matches Edition 2). */
-const PixelHitSpark: React.FC<{ cx: number; cy: number }> = ({ cx, cy }) => {
+/** Pixel burst radiating around a freshly hit notehead — escalates with PERFECT streak! */
+const PixelHitSpark: React.FC<{ cx: number; cy: number; tier?: 0 | 1 | 2 | 3 }> = ({
+  cx,
+  cy,
+  tier = 0,
+}) => {
   const x = Math.round(cx);
   const y = Math.round(cy);
   return (
-    <g fill={GB_COLORS.darkest}>
-      <rect x={x - 1} y={y - 12} width={2} height={4} />
-      <rect x={x - 1} y={y + 8} width={2} height={4} />
-      <rect x={x - 11} y={y - 1} width={4} height={2} />
-      <rect x={x + 7} y={y - 1} width={4} height={2} />
-      <rect x={x - 8} y={y - 8} width={2} height={2} />
-      <rect x={x + 6} y={y - 8} width={2} height={2} />
-      <rect x={x - 8} y={y + 6} width={2} height={2} />
-      <rect x={x + 6} y={y + 6} width={2} height={2} />
-    </g>
-  );
-};
+    <g>
+      {/* Core 8-ray Game Boy hit burst */}
+      <g fill={GB_COLORS.darkest}>
+        <rect x={x - 1} y={y - 12} width={2} height={4} />
+        <rect x={x - 1} y={y + 8} width={2} height={4} />
+        <rect x={x - 11} y={y - 1} width={4} height={2} />
+        <rect x={x + 7} y={y - 1} width={4} height={2} />
+        <rect x={x - 8} y={y - 8} width={2} height={2} />
+        <rect x={x + 6} y={y - 8} width={2} height={2} />
+        <rect x={x - 8} y={y + 6} width={2} height={2} />
+        <rect x={x + 6} y={y + 6} width={2} height={2} />
+      </g>
 
-/** Small pixel X above missed notes for non-hue-only readability. */
-const PixelMissMark: React.FC<{ cx: number }> = ({ cx }) => {
-  const x = Math.round(cx);
-  const y = 14;
-  return (
-    <g fill={GB_COLORS.dark}>
-      <rect x={x - 2} y={y} width={1.5} height={1.5} />
-      <rect x={x + 0.5} y={y} width={1.5} height={1.5} />
-      <rect x={x - 0.75} y={y + 1.5} width={1.5} height={1.5} />
-      <rect x={x - 2} y={y + 3} width={1.5} height={1.5} />
-      <rect x={x + 0.5} y={y + 3} width={1.5} height={1.5} />
+      {/* Tier 1+ (4+ PERFECT): Crisp outer diagonal sparkle dots */}
+      {tier >= 1 && (
+        <g fill={GB_COLORS.dark}>
+          <rect x={x - 11} y={y - 11} width={2} height={2} />
+          <rect x={x + 9} y={y - 11} width={2} height={2} />
+          <rect x={x - 11} y={y + 9} width={2} height={2} />
+          <rect x={x + 9} y={y + 9} width={2} height={2} />
+        </g>
+      )}
+
+      {/* Tier 2+ (8+ PERFECT): Extended cardinal beams + outer glint pixels */}
+      {tier >= 2 && (
+        <g fill={GB_COLORS.darkest}>
+          <rect x={x - 1} y={y - 16} width={2} height={3} />
+          <rect x={x - 1} y={y + 13} width={2} height={3} />
+          <rect x={x - 15} y={y - 1} width={3} height={2} />
+          <rect x={x + 12} y={y - 1} width={3} height={2} />
+        </g>
+      )}
+
+      {/* Tier 3 (16+ PERFECT Zone!): Grand double-ring pixel diamond + corner star crosses */}
+      {tier >= 3 && (
+        <g fill={GB_COLORS.darkest}>
+          {/* Top-left & top-right mini pixel plus-stars */}
+          <rect x={x - 13} y={y - 12} width={3} height={1} />
+          <rect x={x - 12} y={y - 13} width={1} height={3} />
+          <rect x={x + 10} y={y - 12} width={3} height={1} />
+          <rect x={x + 11} y={y - 13} width={1} height={3} />
+          {/* Bottom-left & bottom-right mini pixel plus-stars */}
+          <rect x={x - 13} y={y + 11} width={3} height={1} />
+          <rect x={x - 12} y={y + 10} width={1} height={3} />
+          <rect x={x + 10} y={y + 11} width={3} height={1} />
+          <rect x={x + 11} y={y + 10} width={1} height={3} />
+          {/* Crisp halo corner ticks */}
+          <rect x={x - 6} y={y - 14} width={2} height={1.5} fill={GB_COLORS.dark} />
+          <rect x={x + 4} y={y - 14} width={2} height={1.5} fill={GB_COLORS.dark} />
+          <rect x={x - 6} y={y + 12.5} width={2} height={1.5} fill={GB_COLORS.dark} />
+          <rect x={x + 4} y={y + 12.5} width={2} height={1.5} fill={GB_COLORS.dark} />
+        </g>
+      )}
     </g>
   );
 };
@@ -190,6 +223,8 @@ interface BeatNotationProps {
   subStatuses: (NoteStatus | undefined)[];
   /** Recently struck subdivision (0..3) to show pixel starburst */
   sparkSub?: number | null;
+  /** Escalation tier (0..3) for consecutive PERFECT hit sparks */
+  sparkTier?: 0 | 1 | 2 | 3;
   /** Whether the whole beat has already passed the playhead */
   isPastBeat: boolean;
 }
@@ -204,6 +239,7 @@ export const PixelBeatNotation: React.FC<BeatNotationProps> = ({
   beatInMeasure,
   subStatuses,
   sparkSub,
+  sparkTier = 0,
   isPastBeat,
 }) => {
   const baseSlot = beatInMeasure * 4;
@@ -249,8 +285,7 @@ export const PixelBeatNotation: React.FC<BeatNotationProps> = ({
           <rect x={Math.round(xCenter + 5)} y={cy - 1} width={2.2} height={2.2} fill={color} />
         )}
         {options?.flags && <PixelFlags stemX={sX} count={options.flags} color={color} />}
-        {sparkSub === subKey && <PixelHitSpark cx={xCenter} cy={cy} />}
-        {status === 'miss' && <PixelMissMark cx={xCenter} />}
+        {sparkSub === subKey && <PixelHitSpark cx={xCenter} cy={cy} tier={sparkTier} />}
       </g>
     );
   };
@@ -452,22 +487,24 @@ export const PixelBeatNotation: React.FC<BeatNotationProps> = ({
   }
 };
 
-/** 8-bit Game Boy pixel heart (supports full / half / empty states). */
+/** 8-bit Game Boy pixel heart (one-shade-lighter #306230 with crisp full / half / empty contrast). */
 export const PixelHeart: React.FC<{ state: 'full' | 'half' | 'empty'; className?: string }> = ({
   state,
   className = 'w-4 h-4',
 }) => {
-  const leftFill = state === 'empty' ? GB_COLORS.lightest : GB_COLORS.light;
-  const rightFill = state === 'full' ? GB_COLORS.light : GB_COLORS.lightest;
+  const outlineFill = GB_COLORS.dark;
+  const leftFill = state === 'empty' ? GB_COLORS.lightest : GB_COLORS.dark;
+  const centerFill = state === 'empty' ? GB_COLORS.lightest : GB_COLORS.dark;
+  const rightFill = state === 'full' ? GB_COLORS.dark : GB_COLORS.lightest;
   return (
     <svg
       viewBox="0 0 9 8"
       className={`pixelated ${className}`}
       aria-hidden="true"
     >
-      {/* Outer dark border */}
+      {/* Outer pixel border */}
       <path
-        fill={GB_COLORS.darkest}
+        fill={outlineFill}
         d="M1 0h2v1h1v1h1V1h1V0h2v1h1v3H8v1H7v1H6v1H5v1H4V7H3V6H2V5H1V4H0V1h1V0z"
       />
       {/* Left half interior */}
@@ -479,7 +516,126 @@ export const PixelHeart: React.FC<{ state: 'full' | 'half' | 'empty'; className?
       <rect x="5" y="2" width="1" height="4" fill={rightFill} />
       <rect x="6" y="4" width="1" height="1" fill={rightFill} />
       {/* Center seam */}
-      <rect x="4" y="2" width="1" height="5" fill={leftFill} />
+      <rect x="4" y="2" width="1" height="5" fill={centerFill} />
+      {/* Crisp 1px Game Boy highlight dot on filled left lobe */}
+      {state !== 'empty' && <rect x="2" y="1" width="1" height="1" fill={GB_COLORS.lightest} />}
+    </svg>
+  );
+};
+
+/** 8-bit Game Boy pixel menu (hamburger) icon. */
+export const PixelMenuIcon: React.FC<{ className?: string }> = ({ className = 'w-5 h-5' }) => (
+  <svg viewBox="0 0 12 10" className={`pixelated ${className}`} aria-hidden="true">
+    <rect x="1" y="1" width="10" height="2" fill={GB_COLORS.darkest} />
+    <rect x="1" y="4" width="10" height="2" fill={GB_COLORS.darkest} />
+    <rect x="1" y="7" width="10" height="2" fill={GB_COLORS.darkest} />
+  </svg>
+);
+
+/** Crisp 8-bit 4-point pixel star sparkle for BPM milestone celebration. */
+export const PixelSparkleStar: React.FC<{ className?: string; color?: string }> = ({
+  className = 'w-4 h-4',
+  color = GB_COLORS.darkest,
+}) => (
+  <svg viewBox="0 0 9 9" className={`pixelated ${className}`} aria-hidden="true">
+    <rect x="4" y="0" width="1" height="9" fill={color} />
+    <rect x="0" y="4" width="9" height="1" fill={color} />
+    <rect x="3" y="3" width="3" height="3" fill={color} />
+    <rect x="4" y="4" width="1" height="1" fill={GB_COLORS.lightest} />
+  </svg>
+);
+
+/** 8-bit Game Boy pixel medal/award crest for the Best Record certificate. */
+export const PixelAwardCrest: React.FC<{ className?: string }> = ({ className = 'w-9 h-9' }) => (
+  <svg viewBox="0 0 16 16" className={`pixelated ${className}`} aria-hidden="true">
+    {/* Medal circle */}
+    <rect x="5" y="1" width="6" height="1" fill={GB_COLORS.darkest} />
+    <rect x="3" y="2" width="10" height="1" fill={GB_COLORS.darkest} />
+    <rect x="2" y="3" width="12" height="6" fill={GB_COLORS.darkest} />
+    <rect x="3" y="9" width="10" height="1" fill={GB_COLORS.darkest} />
+    <rect x="5" y="10" width="6" height="1" fill={GB_COLORS.darkest} />
+    {/* Inner face */}
+    <rect x="5" y="2" width="6" height="8" fill={GB_COLORS.light} />
+    <rect x="3" y="3" width="10" height="6" fill={GB_COLORS.light} />
+    {/* Center 8-bit star */}
+    <rect x="7" y="3" width="2" height="6" fill={GB_COLORS.darkest} />
+    <rect x="5" y="5" width="6" height="2" fill={GB_COLORS.darkest} />
+    <rect x="6" y="4" width="4" height="4" fill={GB_COLORS.darkest} />
+    <rect x="7" y="5" width="2" height="2" fill={GB_COLORS.lightest} />
+    {/* Ribbon tails */}
+    <rect x="4" y="11" width="3" height="4" fill={GB_COLORS.darkest} />
+    <rect x="5" y="11" width="1" height="3" fill={GB_COLORS.dark} />
+    <rect x="4" y="14" width="1" height="1" fill={GB_COLORS.lightest} />
+    <rect x="9" y="11" width="3" height="4" fill={GB_COLORS.darkest} />
+    <rect x="10" y="11" width="1" height="3" fill={GB_COLORS.dark} />
+    <rect x="11" y="14" width="1" height="1" fill={GB_COLORS.lightest} />
+  </svg>
+);
+
+/**
+ * Universally recognized 8-bit pixel judgment symbols (no text):
+ * - PERFECT!: Bold pixel Star (★)
+ * - GOOD!: Crisp pixel Circle/Ring (○)
+ * - MISS: Bold pixel Cross (✕)
+ */
+export const PixelJudgmentIcon: React.FC<{
+  type: 'PERFECT!' | 'GOOD!' | 'MISS';
+}> = ({ type }) => {
+  if (type === 'PERFECT!') {
+    return (
+      <svg
+        viewBox="0 0 11 10"
+        className="w-6 h-6 sm:w-7 sm:h-7 pixelated block"
+        aria-label="Perfect"
+      >
+        <rect x="5" y="0" width="1" height="1" fill={GB_COLORS.darkest} />
+        <rect x="4" y="1" width="3" height="2" fill={GB_COLORS.darkest} />
+        <rect x="0" y="3" width="11" height="1" fill={GB_COLORS.darkest} />
+        <rect x="1" y="4" width="9" height="1" fill={GB_COLORS.darkest} />
+        <rect x="2" y="5" width="7" height="2" fill={GB_COLORS.darkest} />
+        <rect x="1" y="7" width="9" height="1" fill={GB_COLORS.darkest} />
+        <rect x="1" y="8" width="3" height="1" fill={GB_COLORS.darkest} />
+        <rect x="7" y="8" width="3" height="1" fill={GB_COLORS.darkest} />
+        <rect x="0" y="9" width="3" height="1" fill={GB_COLORS.darkest} />
+        <rect x="8" y="9" width="3" height="1" fill={GB_COLORS.darkest} />
+        {/* Crisp 1px center shine */}
+        <rect x="5" y="5" width="1" height="1" fill={GB_COLORS.lightest} />
+      </svg>
+    );
+  }
+
+  if (type === 'GOOD!') {
+    return (
+      <svg
+        viewBox="0 0 11 11"
+        className="w-5 h-5 sm:w-6 sm:h-6 pixelated block"
+        aria-label="Good"
+      >
+        {/* Crisp 2px pixel ring */}
+        <rect x="3" y="0" width="5" height="2" fill={GB_COLORS.dark} />
+        <rect x="3" y="9" width="5" height="2" fill={GB_COLORS.dark} />
+        <rect x="0" y="3" width="2" height="5" fill={GB_COLORS.dark} />
+        <rect x="9" y="3" width="2" height="5" fill={GB_COLORS.dark} />
+        <rect x="1" y="2" width="2" height="1" fill={GB_COLORS.dark} />
+        <rect x="2" y="1" width="1" height="2" fill={GB_COLORS.dark} />
+        <rect x="8" y="2" width="2" height="1" fill={GB_COLORS.dark} />
+        <rect x="8" y="1" width="1" height="2" fill={GB_COLORS.dark} />
+        <rect x="1" y="8" width="2" height="1" fill={GB_COLORS.dark} />
+        <rect x="2" y="8" width="1" height="2" fill={GB_COLORS.dark} />
+        <rect x="8" y="8" width="2" height="1" fill={GB_COLORS.dark} />
+        <rect x="8" y="8" width="1" height="2" fill={GB_COLORS.dark} />
+      </svg>
+    );
+  }
+
+  return (
+    <svg
+      viewBox="0 0 10 11"
+      className="w-4 h-4 sm:w-5 sm:h-5 pixelated block"
+      aria-label="Miss"
+    >
+      {/* Small subtle vertical pixel bar */}
+      <rect x="4" y="3" width="2" height="6" fill={GB_COLORS.dark} />
     </svg>
   );
 };
