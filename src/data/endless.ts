@@ -18,6 +18,25 @@ export function getEndlessSoundLevel(measureIndex: number): number {
 }
 
 /**
+ * Drum intensity tier (1..6) escalates steadily as BPM rises so the rhythm section
+ * grows flashier and more exhilarating throughout the entire endless run:
+ *   Tier 1 (BPM 80):      Minimal kick + hat groove
+ *   Tier 2 (BPM 81-84):   Full snare + 16th hat arcade beat
+ *   Tier 3 (BPM 85-89):   Driving funk with crash accents, ghost snares & tom fill
+ *   Tier 4 (BPM 90-99):   Energetic arcade rock with power snares, double kicks & tom fills
+ *   Tier 5 (BPM 100-114): Turbo chiptune frenzy with claps, rapid toms & 32nd-note fills
+ *   Tier 6 (BPM 115+):    Boss rush overdrive with explosive crashes & cascading rolls
+ */
+export function getEndlessDrumTier(bpm: number): 1 | 2 | 3 | 4 | 5 | 6 {
+  if (bpm <= 80) return 1;
+  if (bpm < 85) return 2;
+  if (bpm < 90) return 3;
+  if (bpm < 100) return 4;
+  if (bpm < 115) return 5;
+  return 6;
+}
+
+/**
  * Key modulation (semitones) at milestone BPMs for exhilarating progression:
  *   BPM 80-89:  +0 (Cm / Eb)
  *   BPM 90-99:  +2 (Dm / F)
@@ -91,15 +110,14 @@ function parseNotes(pattern: string): (number | null)[] {
     });
 }
 
+const VALID_DRUM_TOKENS = new Set(['K', 'S', 'H', 'O', 'C', 'T', 'L', 'P', 'B', 'X', 'G']);
+
 function parseDrums(pattern: string): DrumHit[] {
   return pattern
     .replace(/\|/g, ' ')
     .trim()
     .split(/\s+/)
-    .map((tok) => {
-      if (tok === 'K' || tok === 'S' || tok === 'H' || tok === 'O') return tok;
-      return null;
-    });
+    .map((tok) => (VALID_DRUM_TOKENS.has(tok) ? (tok as DrumHit) : null));
 }
 
 export interface EndlessMusicLoop {
@@ -112,8 +130,11 @@ export interface EndlessMusicLoop {
   bassExtra: (number | null)[];
   chordStab: (number | null)[];
   drumsBase: DrumHit[];
-  drumsFull: DrumHit[];
+  drumsGroove: DrumHit[];
+  drumsDrive: DrumHit[];
   drumsHyper: DrumHit[];
+  drumsTurbo: DrumHit[];
+  drumsOverdrive: DrumHit[];
 }
 
 export const ENDLESS_MUSIC_LOOP: EndlessMusicLoop = {
@@ -167,26 +188,47 @@ export const ENDLESS_MUSIC_LOOP: EndlessMusicLoop = {
     Ab6 . . . Eb6 . . . | F6 . . . G6 . . . |
     G6 . . . Ab6 . . . | G6 . C7 . . . . .
   `),
-  // LV.1 minimal kick + hat
+  // Tier 1 (BPM 80): minimal kick + crisp hat
   drumsBase: parseDrums(`
     K . H . . . H . | K . H . . . H . |
     K . H . . . H . | K . H . . . H . |
     K . H . . . H . | K . H . . . H . |
     K . H . . . H . | K . H . K . . .
   `),
-  // LV.2 full snare + 16th hat groove
-  drumsFull: parseDrums(`
+  // Tier 2 (BPM 81-84): full snappy snare + 16th hat groove
+  drumsGroove: parseDrums(`
     K . H . S . H H | K . H K S . H . |
     K . H . S . H H | K . H K S . O . |
     K . H . S . H H | K . H K S . H . |
     K . H K S . H H | K . S . K . O .
   `),
-  // LV.5+ high-energy double kicks + crisp fills
+  // Tier 3 (BPM 85-89): driving funk with crash downbeat, ghost snares & tom turnaround
+  drumsDrive: parseDrums(`
+    B H H K S G H H | K H O K S . H G |
+    K H H K S G H H | K H K H S . O H |
+    B H H K S G H H | K H O K S G H . |
+    K H K H S H H K | K S H T T L O .
+  `),
+  // Tier 4 (BPM 90-99): energetic arcade rock with power snares, double kicks & mid/end tom fills
   drumsHyper: parseDrums(`
-    K H H K S H H H | K H K H S . O H |
-    K H H K S H H K | K H S H S H O . |
-    K H H K S H H H | K H K H S H S H |
-    K H K H S H H K | K S K S K . O .
+    B H H K X G H H | K H K H X H O H |
+    K H H K X G H K | K H T H X T L O |
+    B H H K X G H H | K H K K X H O H |
+    K H K H X H H K | K X T T L L X O
+  `),
+  // Tier 5 (BPM 100-114): turbo chiptune frenzy with claps, rapid toms & relentless drive
+  drumsTurbo: parseDrums(`
+    B H K K X G O H | K P K H X G H K |
+    B H K H X P O K | K T T L X T L O |
+    B H K K X G O H | K P K K X G O H |
+    B H K K X P H K | X T T L X S T L
+  `),
+  // Tier 6 (BPM 115+): boss-rush overdrive with explosive crashes & cascading drum fireworks
+  drumsOverdrive: parseDrums(`
+    B H K K X P O K | K H K K X G C H |
+    B H K K X P O K | K T L T X T L C |
+    B H K K X P O K | K P K K X G O K |
+    B H K K X P O K | X S T T L L X C
   `),
 };
 

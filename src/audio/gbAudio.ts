@@ -15,7 +15,11 @@ class GameBoyAudioEngine {
   public ensureContext(): AudioContext {
     if (!this.ctx) {
       const AudioCtx = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
-      this.ctx = new AudioCtx();
+      try {
+        this.ctx = new AudioCtx({ latencyHint: 'interactive' });
+      } catch {
+        this.ctx = new AudioCtx();
+      }
       this.masterGain = this.ctx.createGain();
       this.masterGain.gain.value = this.muted ? 0 : 0.38;
       this.masterGain.connect(this.ctx.destination);
@@ -120,51 +124,107 @@ class GameBoyAudioEngine {
     osc.stop(when + duration + 0.02);
   }
 
-  /** Play Game Boy Channel 4 noise / pitch-drop drums. */
-  private playDrum(hit: DrumHit, when: number): void {
+  /** Play Game Boy Channel 4 noise / pitch-drop drums with optional intensity scaling. */
+  private playDrum(hit: DrumHit, when: number, gainScale = 1): void {
     if (!hit) return;
     const ctx = this.ensureContext();
     if (!this.masterGain || !this.noiseBuffer) return;
 
-    if (hit === 'K') {
-      // Punchy 8-bit pitch-drop kick
-      this.playTone(150, when, 0.095, 0.42, 'triangle', 42);
-      return;
+    const triggerNoise = (
+      filterType: BiquadFilterType,
+      freq: number,
+      q: number,
+      vol: number,
+      decaySec: number,
+      offsetSec = 0
+    ) => {
+      const t = when + offsetSec;
+      const src = ctx.createBufferSource();
+      src.buffer = this.noiseBuffer;
+
+      const filter = ctx.createBiquadFilter();
+      filter.type = filterType;
+      filter.frequency.setValueAtTime(freq, t);
+      filter.Q.setValueAtTime(q, t);
+
+      const gain = ctx.createGain();
+      gain.gain.setValueAtTime(Math.max(0.001, vol * gainScale), t);
+      gain.gain.exponentialRampToValueAtTime(0.001, t + decaySec);
+
+      src.connect(filter);
+      filter.connect(gain);
+      gain.connect(this.masterGain!);
+
+      src.start(t);
+      src.stop(t + decaySec + 0.02);
+    };
+
+    switch (hit) {
+      case 'K':
+        // Punchy 8-bit pitch-drop kick
+        this.playTone(155, when, 0.095, 0.42 * gainScale, 'triangle', 42);
+        return;
+
+      case 'B':
+        // Explosive Kick + Crash Cymbal downbeat
+        this.playTone(165, when, 0.1, 0.45 * gainScale, 'triangle', 40);
+        triggerNoise('highpass', 3600, 0.7, 0.18, 0.34);
+        triggerNoise('bandpass', 5800, 1.2, 0.1, 0.28);
+        return;
+
+      case 'C':
+        // Bright shimmering 8-bit Crash Cymbal
+        triggerNoise('highpass', 3800, 0.7, 0.17, 0.32);
+        triggerNoise('bandpass', 6200, 1.3, 0.09, 0.25);
+        return;
+
+      case 'S':
+        // Crisp 8-bit Snare
+        triggerNoise('bandpass', 1650, 0.8, 0.24, 0.11);
+        this.playTone(225, when, 0.045, 0.14 * gainScale, 'triangle', 120);
+        return;
+
+      case 'X':
+        // Power Snare + Clap layer for high-energy backbeats
+        triggerNoise('bandpass', 1750, 0.75, 0.27, 0.125);
+        triggerNoise('bandpass', 2500, 1.4, 0.13, 0.075, 0.012);
+        this.playTone(240, when, 0.052, 0.17 * gainScale, 'triangle', 110);
+        return;
+
+      case 'G':
+        // Soft funky 16th-note Ghost Snare
+        triggerNoise('bandpass', 2100, 1.0, 0.11, 0.055);
+        return;
+
+      case 'P':
+        // Crisp retro 8-bit Handclap / Rim accent (double flam burst)
+        triggerNoise('bandpass', 2300, 1.5, 0.16, 0.032, 0);
+        triggerNoise('bandpass', 2600, 1.3, 0.17, 0.085, 0.014);
+        return;
+
+      case 'T':
+        // High 8-bit Tom fill hit
+        this.playTone(320, when, 0.085, 0.26 * gainScale, 'triangle', 155);
+        triggerNoise('bandpass', 2400, 1.2, 0.08, 0.035);
+        return;
+
+      case 'L':
+        // Low 8-bit Tom fill hit
+        this.playTone(205, when, 0.105, 0.3 * gainScale, 'triangle', 92);
+        triggerNoise('bandpass', 1400, 1.0, 0.07, 0.04);
+        return;
+
+      case 'O':
+        // Sizzling Open Hi-Hat
+        triggerNoise('highpass', 4800, 0.7, 0.14, 0.15);
+        return;
+
+      case 'H':
+      default:
+        // Tight Closed Hi-Hat
+        triggerNoise('highpass', 6200, 0.7, 0.1, 0.038);
+        return;
     }
-
-    const src = ctx.createBufferSource();
-    src.buffer = this.noiseBuffer;
-
-    const filter = ctx.createBiquadFilter();
-    const gain = ctx.createGain();
-
-    if (hit === 'S') {
-      filter.type = 'bandpass';
-      filter.frequency.setValueAtTime(1600, when);
-      filter.Q.setValueAtTime(0.8, when);
-      gain.gain.setValueAtTime(0.24, when);
-      gain.gain.exponentialRampToValueAtTime(0.001, when + 0.11);
-      // Add subtle snare body tone
-      this.playTone(220, when, 0.045, 0.14, 'triangle', 120);
-    } else if (hit === 'O') {
-      filter.type = 'highpass';
-      filter.frequency.setValueAtTime(4800, when);
-      gain.gain.setValueAtTime(0.14, when);
-      gain.gain.exponentialRampToValueAtTime(0.001, when + 0.14);
-    } else {
-      // Closed Hi-Hat 'H'
-      filter.type = 'highpass';
-      filter.frequency.setValueAtTime(6200, when);
-      gain.gain.setValueAtTime(0.1, when);
-      gain.gain.exponentialRampToValueAtTime(0.001, when + 0.038);
-    }
-
-    src.connect(filter);
-    filter.connect(gain);
-    gain.connect(this.masterGain);
-
-    src.start(when);
-    src.stop(when + 0.16);
   }
 
   /** Schedule one 16th-note step of a stage's 4-channel Game Boy BGM. */
@@ -197,8 +257,10 @@ class GameBoyAudioEngine {
 
   /**
    * Schedule one 16th-note step of the Endless Mode progressive chiptune loop.
-   * soundLevel (1..6) progressively unlocks richer 8-bit layers every 4 measures.
-   * transposeSemitones lifts the entire song key at milestone BPMs!
+   * - soundLevel (1..6) unlocks richer harmonic & melodic 8-bit layers.
+   * - bpm progressively intensifies the drum arrangement across 6 drum tiers,
+   *   adding layered hi-hat drive, BPM-up crash accents, and rapid 32nd-note fills!
+   * - transposeSemitones lifts the entire song key at milestone BPMs.
    */
   public scheduleEndlessStep(
     loop: {
@@ -211,19 +273,71 @@ class GameBoyAudioEngine {
       bassExtra: (number | null)[];
       chordStab: (number | null)[];
       drumsBase: DrumHit[];
-      drumsFull: DrumHit[];
+      drumsGroove: DrumHit[];
+      drumsDrive: DrumHit[];
       drumsHyper: DrumHit[];
+      drumsTurbo: DrumHit[];
+      drumsOverdrive: DrumHit[];
     },
     stepIndex: number,
     soundLevel: number,
     when: number,
     stepDuration: number,
-    transposeSemitones = 0
+    transposeSemitones = 0,
+    bpm = 80,
+    isBpmStepUp = false
   ): void {
     const idx = ((stepIndex % loop.length) + loop.length) % loop.length;
     const tr = transposeSemitones;
 
-    // Layer 1: Minimal base bass + sparse motif + minimal drums
+    // Select BPM-driven drum track (escalates smoothly from BPM 80 -> 115+)
+    let drumTrack: DrumHit[];
+    if (bpm <= 80) {
+      drumTrack = loop.drumsBase;
+    } else if (bpm < 85) {
+      drumTrack = loop.drumsGroove;
+    } else if (bpm < 90) {
+      drumTrack = loop.drumsDrive;
+    } else if (bpm < 100) {
+      drumTrack = loop.drumsHyper;
+    } else if (bpm < 115) {
+      drumTrack = loop.drumsTurbo;
+    } else {
+      drumTrack = loop.drumsOverdrive;
+    }
+
+    // Subtle punch boost as tempo ramps up (keeps mix crisp without clipping)
+    const drumIntensity = Math.min(1.18, 1 + Math.max(0, bpm - 80) * 0.004);
+    const drum = drumTrack[idx];
+    if (drum) {
+      this.playDrum(drum, when, drumIntensity);
+    }
+
+    // Accent every BPM increase downbeat (from BPM 82+) with a bright crash cymbal!
+    if (isBpmStepUp && stepIndex % 8 === 0 && bpm >= 82 && drum !== 'B' && drum !== 'C') {
+      this.playDrum('C', when, 0.9);
+    }
+
+    // From BPM 88+, layer crisp offbeat hi-hat shimmer underneath kicks/snares for full-kit momentum
+    if (bpm >= 88 && idx % 2 === 0 && drum !== 'H' && drum !== 'O' && drum !== 'C' && drum !== 'B') {
+      this.playDrum('H', when, bpm >= 105 ? 0.8 : 0.6);
+    }
+
+    // Rapid 32nd-note snare/tom turnaround rolls at high BPM for exhilarating phrase build-ups!
+    if (bpm >= 95 && (idx === 62 || idx === 63)) {
+      const halfStep = stepDuration * 0.5;
+      this.playDrum(idx === 62 ? 'S' : 'T', when + halfStep, 0.82);
+    }
+    if (bpm >= 108 && (idx === 30 || idx === 31)) {
+      const halfStep = stepDuration * 0.5;
+      this.playDrum(idx === 30 ? 'G' : 'L', when + halfStep, 0.85);
+    }
+    if (bpm >= 120 && (idx === 15 || idx === 47)) {
+      // Extra mini double-kick / snare flam propulsion every 2 bars in Overdrive
+      this.playDrum('K', when + stepDuration * 0.5, 0.78);
+    }
+
+    // Layer 1: Minimal base bass + sparse motif
     const bassNote = loop.bassBase[idx];
     if (bassNote !== null) {
       this.playTone(this.midiToFreq(bassNote + tr), when, stepDuration * 1.6, 0.23, 'triangle');
@@ -234,21 +348,13 @@ class GameBoyAudioEngine {
       if (motifNote !== null) {
         this.playTone(this.midiToFreq(motifNote + tr), when, stepDuration * 1.5, 0.16, 'pulse25');
       }
-      const d = loop.drumsBase[idx];
-      if (d) this.playDrum(d, when);
       return;
     }
 
-    // Layer 2+: Full catchy 8-bit Pulse-1 lead + full snare/kick drums
+    // Layer 2+: Full catchy 8-bit Pulse-1 lead
     const leadNote = loop.lead[idx];
     if (leadNote !== null) {
       this.playTone(this.midiToFreq(leadNote + tr), when, stepDuration * 1.4, 0.17, 'pulse25');
-    }
-
-    const drumTrack = soundLevel >= 5 ? loop.drumsHyper : loop.drumsFull;
-    const drum = drumTrack[idx];
-    if (drum) {
-      this.playDrum(drum, when);
     }
 
     // Layer 3+: Pulse-2 counter-harmony

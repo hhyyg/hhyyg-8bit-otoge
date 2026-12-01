@@ -23,8 +23,7 @@ interface EndlessGameScreenProps {
   bestScore: number;
   bestMeasures: number;
   bestMaxBpm: number;
-  muted: boolean;
-  onToggleMute: () => void;
+  audioOffsetMs: number;
   onFinish: (result: PlayResult) => void;
   onExit: () => void;
   onRetry: () => void;
@@ -58,8 +57,7 @@ export const EndlessGameScreen: React.FC<EndlessGameScreenProps> = ({
   bestScore,
   bestMeasures,
   bestMaxBpm,
-  muted,
-  onToggleMute,
+  audioOffsetMs,
   onFinish,
   onExit,
   onRetry,
@@ -103,12 +101,11 @@ export const EndlessGameScreen: React.FC<EndlessGameScreenProps> = ({
   const [isTapPressed, setIsTapPressed] = useState(false);
   const [tapRipple, setTapRipple] = useState(false);
   const [perfectWave, setPerfectWave] = useState<{ key: number; double: boolean } | null>(null);
-  const [metronomeClickOn, setMetronomeClickOn] = useState(false);
   const [isBpmSparkling, setIsBpmSparkling] = useState(false);
   const [bpmSparkleKey, setBpmSparkleKey] = useState(0);
   const [healedHeartIdx, setHealedHeartIdx] = useState<number | null>(null);
   const [healedHeartKey, setHealedHeartKey] = useState(0);
-  const metronomeClickRef = useRef(false);
+  const audioOffsetSecRef = useRef(audioOffsetMs / 1000);
   const lastMilestoneBpmRef = useRef(ENDLESS_START_BPM);
   const lastCoinScheduledMeasureRef = useRef(-1);
   const sparkleTimerRef = useRef<number | null>(null);
@@ -117,8 +114,8 @@ export const EndlessGameScreen: React.FC<EndlessGameScreenProps> = ({
   const effectSeqRef = useRef(1);
 
   useEffect(() => {
-    metronomeClickRef.current = metronomeClickOn;
-  }, [metronomeClickOn]);
+    audioOffsetSecRef.current = audioOffsetMs / 1000;
+  }, [audioOffsetMs]);
 
   const triggerBpmMilestoneSparkle = useCallback(() => {
     setBpmSparkleKey((k) => k + 1);
@@ -386,18 +383,19 @@ export const EndlessGameScreen: React.FC<EndlessGameScreenProps> = ({
             const soundLv = getEndlessSoundLevel(measureIndex);
             const bpmAtMeasure = getEndlessBpm(measureIndex);
             const transpose = getEndlessTranspose(bpmAtMeasure);
+            const isBpmStepUp = measureIndex > 0 && bpmAtMeasure > getEndlessBpm(measureIndex - 1);
             gbAudio.scheduleEndlessStep(
               ENDLESS_MUSIC_LOOP,
               step,
               soundLv,
               when,
               stepSec,
-              transpose
+              transpose,
+              bpmAtMeasure,
+              isBpmStepUp
             );
             const isCoinMilestoneMeasure =
-              measureIndex > 0 &&
-              bpmAtMeasure > getEndlessBpm(measureIndex - 1) &&
-              (bpmAtMeasure - ENDLESS_START_BPM) % 5 === 0;
+              isBpmStepUp && (bpmAtMeasure - ENDLESS_START_BPM) % 5 === 0;
             if (
               step % 8 === 0 &&
               isCoinMilestoneMeasure &&
@@ -413,9 +411,6 @@ export const EndlessGameScreen: React.FC<EndlessGameScreenProps> = ({
             ) {
               gbAudio.playLevelUpChime(when);
             }
-            if (metronomeClickRef.current && step % 4 === 0) {
-              gbAudio.playMetronomeClick(when, step % 8 === 0);
-            }
           }
         }
         nextScheduleStepRef.current++;
@@ -426,7 +421,8 @@ export const EndlessGameScreen: React.FC<EndlessGameScreenProps> = ({
     let rafId = 0;
     const tick = () => {
       if (!pausedRef.current && !endedRef.current) {
-        const elapsed = ctx.currentTime - songStartAudioTimeRef.current;
+        const elapsed =
+          ctx.currentTime - songStartAudioTimeRef.current - audioOffsetSecRef.current;
 
         if (elapsed < 0) {
           const startStepSec = 60 / ENDLESS_START_BPM / 4;
@@ -456,7 +452,10 @@ export const EndlessGameScreen: React.FC<EndlessGameScreenProps> = ({
           }
 
           if (mObj) {
-            const frac = (elapsed - mObj.startTimeSec) / (mObj.endTimeSec - mObj.startTimeSec);
+            const frac = Math.max(
+              0,
+              Math.min(1, (elapsed - mObj.startTimeSec) / (mObj.endTimeSec - mObj.startTimeSec))
+            );
             setCurrentStepFloat(activeM * 8 + frac * 8);
           }
         }
@@ -511,7 +510,8 @@ export const EndlessGameScreen: React.FC<EndlessGameScreenProps> = ({
     setTapRipple(true);
     window.setTimeout(() => setTapRipple(false), 140);
 
-    const elapsed = ctx.currentTime - songStartAudioTimeRef.current;
+    const elapsed =
+      ctx.currentTime - songStartAudioTimeRef.current - audioOffsetSecRef.current;
     if (elapsed < -EARLY_MISS_WINDOW_SEC) {
       gbAudio.playTapFeedback('NEUTRAL');
       return;
@@ -874,29 +874,6 @@ export const EndlessGameScreen: React.FC<EndlessGameScreenProps> = ({
               >
                 RESUME
               </button>
-              <div className="grid grid-cols-2 gap-2">
-                <button
-                  type="button"
-                  onClick={onToggleMute}
-                  className={`min-h-[40px] border-[3px] border-[#0f380f] font-gb text-[10px] cursor-pointer ${
-                    muted ? 'bg-[#8bac0f] text-[#0f380f]' : 'bg-[#9bbc0f] text-[#0f380f]'
-                  }`}
-                >
-                  {muted ? 'SFX:OFF' : 'SFX:ON'}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setMetronomeClickOn((prev) => !prev);
-                    gbAudio.playUiBlip(true);
-                  }}
-                  className={`min-h-[40px] border-[3px] border-[#0f380f] font-gb text-[10px] cursor-pointer ${
-                    metronomeClickOn ? 'bg-[#8bac0f] text-[#0f380f]' : 'bg-[#9bbc0f] text-[#0f380f]'
-                  }`}
-                >
-                  {metronomeClickOn ? 'CLK:ON' : 'CLK:OFF'}
-                </button>
-              </div>
               <button
                 type="button"
                 onClick={() => {

@@ -18,7 +18,7 @@ export type BeatMask =
   | 'T111'
   | 'T101';
 
-export type DrumHit = 'K' | 'S' | 'H' | 'O' | null;
+export type DrumHit = 'K' | 'S' | 'H' | 'O' | 'C' | 'T' | 'L' | 'P' | 'B' | 'X' | 'G' | null;
 
 export interface MeasureData {
   /** Two quarter-note beats per measure (2/4 time = 8 sixteenth-note slots). */

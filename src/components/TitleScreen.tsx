@@ -1,37 +1,47 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { gbAudio } from '../audio/gbAudio';
 import type { EndlessRecord } from '../types/game';
 import { PixelAwardCrest } from './PixelNotes';
+import { TimingCalibrationModal } from './TimingCalibrationModal';
 
 export const APP_VERSION = '1.0.0';
 
 interface TitleScreenProps {
   endlessRecord: EndlessRecord;
-  muted: boolean;
+  audioOffsetMs: number;
   onStartEndless: () => void;
-  onToggleMute: () => void;
+  onChangeAudioOffsetMs: (nextMs: number) => void;
 }
 
 export const TitleScreen: React.FC<TitleScreenProps> = ({
   endlessRecord,
-  muted,
+  audioOffsetMs,
   onStartEndless,
-  onToggleMute,
+  onChangeAudioOffsetMs,
 }) => {
+  const [showTimingModal, setShowTimingModal] = useState(false);
   const bestMeasureText = endlessRecord.bestMeasures > 0 ? `#${endlessRecord.bestMeasures}` : '---';
   const bestBpmText = endlessRecord.maxBpm > 0 ? String(endlessRecord.maxBpm) : '---';
+  const timingLabel =
+    audioOffsetMs === 0
+      ? 'TIMING'
+      : `TIMING ${audioOffsetMs > 0 ? `+${audioOffsetMs}` : audioOffsetMs}`;
 
   return (
-    <div className="w-full h-full flex flex-col bg-[#9bbc0f] text-[#0f380f] gb-lcd-grid overflow-hidden">
-      {/* Top-Right Sound Toggle */}
-      <div className="shrink-0 px-3 pt-3 pb-0 flex items-center justify-end">
+    <div className="relative w-full h-full flex flex-col bg-[#9bbc0f] text-[#0f380f] gb-lcd-grid overflow-hidden">
+      {/* Top Bar: Timing Calibration (Left) */}
+      <div className="shrink-0 px-3 pt-3 pb-0 flex items-center justify-start">
         <button
           type="button"
-          onClick={onToggleMute}
-          aria-label={muted ? 'Unmute sound' : 'Mute sound'}
-          className="min-w-[46px] min-h-[38px] border-[3px] border-[#0f380f] bg-[#9bbc0f] active:bg-[#8bac0f] font-gb text-[9px] text-[#0f380f] cursor-pointer"
+          onClick={() => {
+            gbAudio.ensureContext();
+            gbAudio.playUiBlip(true);
+            setShowTimingModal(true);
+          }}
+          aria-label="Open timing adjustment"
+          className="px-2.5 min-h-[38px] border-[3px] border-[#0f380f] bg-[#9bbc0f] active:bg-[#8bac0f] font-gb text-[9px] text-[#0f380f] cursor-pointer"
         >
-          {muted ? 'MUTE' : 'SFX'}
+          {timingLabel}
         </button>
       </div>
 
@@ -117,6 +127,14 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({
           <span>START</span>
         </button>
       </div>
+
+      {showTimingModal && (
+        <TimingCalibrationModal
+          audioOffsetMs={audioOffsetMs}
+          onChangeAudioOffsetMs={onChangeAudioOffsetMs}
+          onClose={() => setShowTimingModal(false)}
+        />
+      )}
     </div>
   );
 };

@@ -4,13 +4,15 @@
  */
 
 import { useCallback, useState } from 'react';
-import { gbAudio } from './audio/gbAudio';
 import { EndlessGameScreen } from './components/EndlessGameScreen';
 import { ResultScreen } from './components/ResultScreen';
 import { TitleScreen } from './components/TitleScreen';
 import type { EndlessRecord, PlayResult } from './types/game';
 
 const ENDLESS_STORAGE_KEY = 'gb_rhythm_endless_v1';
+const OFFSET_STORAGE_KEY = 'gb_rhythm_offset_v1';
+const MIN_AUDIO_OFFSET_MS = -150;
+const MAX_AUDIO_OFFSET_MS = 350;
 
 const DEFAULT_ENDLESS_RECORD: EndlessRecord = {
   bestScore: 0,
@@ -39,19 +41,37 @@ function saveEndlessRecord(record: EndlessRecord): void {
   }
 }
 
+function loadAudioOffsetMs(): number {
+  try {
+    const raw = window.localStorage.getItem(OFFSET_STORAGE_KEY);
+    if (!raw) return 0;
+    const parsed = parseInt(raw, 10);
+    if (Number.isNaN(parsed)) return 0;
+    return Math.max(MIN_AUDIO_OFFSET_MS, Math.min(MAX_AUDIO_OFFSET_MS, parsed));
+  } catch {
+    return 0;
+  }
+}
+
+function saveAudioOffsetMs(offsetMs: number): void {
+  try {
+    window.localStorage.setItem(OFFSET_STORAGE_KEY, String(offsetMs));
+  } catch {
+    // Ignore storage quota / privacy errors
+  }
+}
+
 export default function App() {
   const [phase, setPhase] = useState<EndlessAppPhase>('TITLE');
   const [runKey, setRunKey] = useState<number>(1);
   const [lastResult, setLastResult] = useState<PlayResult | null>(null);
   const [endlessRecord, setEndlessRecord] = useState<EndlessRecord>(() => loadEndlessRecord());
-  const [muted, setMuted] = useState<boolean>(false);
+  const [audioOffsetMs, setAudioOffsetMs] = useState<number>(() => loadAudioOffsetMs());
 
-  const handleToggleMute = useCallback(() => {
-    setMuted((prev) => {
-      const next = !prev;
-      gbAudio.setMuted(next);
-      return next;
-    });
+  const handleChangeAudioOffsetMs = useCallback((nextMs: number) => {
+    const clamped = Math.max(MIN_AUDIO_OFFSET_MS, Math.min(MAX_AUDIO_OFFSET_MS, nextMs));
+    setAudioOffsetMs(clamped);
+    saveAudioOffsetMs(clamped);
   }, []);
 
   const startEndless = useCallback(() => {
@@ -80,9 +100,9 @@ export default function App() {
         {phase === 'TITLE' && (
           <TitleScreen
             endlessRecord={endlessRecord}
-            muted={muted}
+            audioOffsetMs={audioOffsetMs}
             onStartEndless={startEndless}
-            onToggleMute={handleToggleMute}
+            onChangeAudioOffsetMs={handleChangeAudioOffsetMs}
           />
         )}
 
@@ -92,8 +112,7 @@ export default function App() {
             bestScore={endlessRecord.bestScore}
             bestMeasures={endlessRecord.bestMeasures}
             bestMaxBpm={endlessRecord.maxBpm}
-            muted={muted}
-            onToggleMute={handleToggleMute}
+            audioOffsetMs={audioOffsetMs}
             onFinish={handleFinish}
             onExit={() => setPhase('TITLE')}
             onRetry={startEndless}
