@@ -4,10 +4,13 @@ on:
   push:
     branches:
       - main
+    paths-ignore:
+      - 'README.md'
+      - 'docs/qr.png'
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
   pages: write
   id-token: write
 
@@ -56,3 +59,35 @@ jobs:
       - name: Deploy to GitHub Pages
         id: deployment
         uses: actions/deploy-pages@v4
+
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.ref_name }}
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Generate QR code and update README
+        env:
+          PAGE_URL: ${{ steps.deployment.outputs.page_url }}
+        run: |
+          if [ -z "$PAGE_URL" ]; then
+            echo "page_url output is empty; skipping QR update"
+            exit 0
+          fi
+          mkdir -p docs
+          npx --yes qrcode@1.5.4 -t png -w 240 -q 2 -o docs/qr.png "$PAGE_URL"
+          node scripts/update-readme-qr.mjs "$PAGE_URL"
+
+      - name: Commit QR code and README
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add README.md docs/qr.png
+          if ! git diff --cached --quiet; then
+            git commit -m "docs: update GitHub Pages URL and QR code [skip ci]"
+            git push
+          fi
