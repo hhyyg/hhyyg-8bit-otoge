@@ -5,7 +5,9 @@
 ## Play / QR Code
 
 <!-- PAGES_QR_START -->
-GitHub Actions のデプロイ実行後に、公開URLとQRコードが自動で反映されます。
+**URL:** https://hhyyg.github.io/hhyyg-8bit-otoge/
+
+<img src="./docs/qr.png" alt="ONE TAP BEAT QR Code" width="220" />
 <!-- PAGES_QR_END -->
 
 ## 操作方法
